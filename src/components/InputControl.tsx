@@ -13,8 +13,8 @@ import {
 } from "@/components/ui/command";
 import {
   Popover,
-  PopoverContent,
   PopoverTrigger,
+  PopoverContent,
 } from "@/components/ui/popover";
 
 interface InputControlProps {
@@ -38,6 +38,14 @@ export const InputControl = ({
 }: InputControlProps) => {
   const [startOpen, setStartOpen] = useState(false);
   const [endOpen, setEndOpen] = useState(false);
+
+  // Filter out duplicate location names for dropdowns
+  const uniqueLocations = Array.from(
+    locations.reduce((map, loc) => {
+      if (!map.has(loc.name)) map.set(loc.name, loc);
+      return map;
+    }, new Map<string, LocationOption>()).values()
+  );
 
   return (
     <div className="space-y-6">
@@ -84,7 +92,7 @@ export const InputControl = ({
                 <CommandList>
                   <CommandEmpty>No location found.</CommandEmpty>
                   <CommandGroup>
-                    {locations.map((location) => (
+                    {uniqueLocations.map((location) => (
                       <CommandItem
                         key={location.id}
                         value={location.name}
@@ -142,7 +150,7 @@ export const InputControl = ({
                 <CommandList>
                   <CommandEmpty>No location found.</CommandEmpty>
                   <CommandGroup>
-                    {locations.map((location) => (
+                    {uniqueLocations.map((location) => (
                       <CommandItem
                         key={location.id}
                         value={location.name}
