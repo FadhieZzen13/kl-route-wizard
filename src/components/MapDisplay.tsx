@@ -26,16 +26,20 @@ export const MapDisplay = ({ routeResult }: MapDisplayProps) => {
 
     // Create map centered on Kuala Lumpur
     const map = L.map(mapContainerRef.current, {
-      center: [3.139, 101.6869], // Kuala Lumpur coordinates
+      center: [3.139, 101.6869],
       zoom: 12,
       zoomControl: true,
+      attributionControl: false,
     });
 
-    // Add OpenStreetMap tile layer
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    // Add dark mode map tiles
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap, &copy; CartoDB',
       maxZoom: 19,
     }).addTo(map);
+
+    // Add custom zoom control
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
 
     mapRef.current = map;
     routeLayerRef.current = L.layerGroup().addTo(map);
@@ -56,52 +60,138 @@ export const MapDisplay = ({ routeResult }: MapDisplayProps) => {
     routeLayerRef.current.clearLayers();
 
     if (routeResult && routeResult.coordinates.length > 0) {
-      // Create start marker (red)
+      // Create pulsing start marker (red/pink)
       const startIcon = L.divIcon({
         className: 'custom-marker',
-        html: `<div style="background-color: hsl(var(--start-marker)); width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
+        html: `
+          <div style="position: relative;">
+            <div style="
+              position: absolute;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: hsl(346, 77%, 58%);
+              opacity: 0.3;
+              animation: pulse 2s ease-in-out infinite;
+              top: 50%;
+              left: 50%;
+              transform: translate(-50%, -50%);
+            "></div>
+            <div style="
+              position: relative;
+              background: linear-gradient(135deg, hsl(346, 77%, 58%), hsl(346, 90%, 68%));
+              width: 32px;
+              height: 32px;
+              border-radius: 50%;
+              border: 3px solid hsl(220, 25%, 6%);
+              box-shadow: 0 4px 12px rgba(244, 63, 94, 0.6), 0 0 0 4px rgba(244, 63, 94, 0.2);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            ">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3">
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+            </div>
+          </div>
+          <style>
+            @keyframes pulse {
+              0%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 0.3; }
+              50% { transform: translate(-50%, -50%) scale(1.3); opacity: 0; }
+            }
+          </style>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
       });
 
       const startMarker = L.marker(routeResult.coordinates[0], { icon: startIcon })
-        .bindPopup('<b>Start Location</b>')
+        .bindPopup('<div style="color: #000; font-weight: 600;">🚀 Start Location</div>')
         .addTo(routeLayerRef.current);
 
-      // Create end marker (green)
+      // Create pulsing end marker (green)
       const endIcon = L.divIcon({
         className: 'custom-marker',
-        html: `<div style="background-color: hsl(var(--end-marker)); width: 24px; height: 24px; border-radius: 50%; border: 3px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
+        html: `
+          <div style="position: relative;">
+            <div style="
+              position: absolute;
+              width: 40px;
+              height: 40px;
+              border-radius: 50%;
+              background: hsl(142, 76%, 52%);
+              opacity: 0.3;
+              animation: pulse 2s ease-in-out infinite;
+              top: 50%;
+              left: 50%;
+              transform: translate(-50%, -50%);
+            "></div>
+            <div style="
+              position: relative;
+              background: linear-gradient(135deg, hsl(142, 76%, 52%), hsl(142, 86%, 62%));
+              width: 32px;
+              height: 32px;
+              border-radius: 50%;
+              border: 3px solid hsl(220, 25%, 6%);
+              box-shadow: 0 4px 12px rgba(34, 197, 94, 0.6), 0 0 0 4px rgba(34, 197, 94, 0.2);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+            ">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3">
+                <polyline points="20 6 9 17 4 12"/>
+              </svg>
+            </div>
+          </div>
+        `,
+        iconSize: [32, 32],
+        iconAnchor: [16, 16],
       });
 
       const endMarker = L.marker(
         routeResult.coordinates[routeResult.coordinates.length - 1],
         { icon: endIcon }
       )
-        .bindPopup('<b>End Location</b>')
+        .bindPopup('<div style="color: #000; font-weight: 600;">🎯 Destination</div>')
         .addTo(routeLayerRef.current);
 
-      // Create polyline for the route
+      // Create animated polyline for the route
       const polyline = L.polyline(routeResult.coordinates, {
-        color: 'hsl(var(--route-line))',
-        weight: 4,
-        opacity: 0.8,
-        smoothFactor: 1,
+        color: '#3b82f6',
+        weight: 5,
+        opacity: 0.9,
+        smoothFactor: 2,
+        className: 'route-line',
       }).addTo(routeLayerRef.current);
 
-      // Fit map bounds to show entire route
+      // Add gradient effect to the route
+      const polylineElement = polyline.getElement();
+      if (polylineElement) {
+        polylineElement.style.filter = 'drop-shadow(0 0 8px rgba(59, 130, 246, 0.8))';
+      }
+
+      // Fit map bounds to show entire route with padding
       const bounds = L.latLngBounds(routeResult.coordinates);
-      mapRef.current.fitBounds(bounds, { padding: [50, 50] });
+      mapRef.current.fitBounds(bounds, { padding: [80, 80], maxZoom: 14 });
     }
   }, [routeResult]);
 
   return (
-    <div 
-      ref={mapContainerRef} 
-      className="w-full h-full rounded-lg border border-border shadow-lg"
-      style={{ minHeight: '400px' }}
-    />
+    <div className="relative w-full h-full group">
+      <div 
+        ref={mapContainerRef} 
+        className="w-full h-full rounded-2xl overflow-hidden border border-border/50 card-shadow"
+        style={{ minHeight: '500px' }}
+      />
+      {!routeResult && (
+        <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div className="bg-card/90 backdrop-blur-sm px-6 py-4 rounded-xl border border-border/50 shadow-lg">
+            <p className="text-sm text-muted-foreground text-center">
+              Map ready • Select locations to visualize route
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };

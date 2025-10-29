@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { MapDisplay } from '@/components/MapDisplay';
 import { InputControl } from '@/components/InputControl';
 import { RouteSummary } from '@/components/RouteSummary';
+import { Header } from '@/components/Header';
 import { RoadGraph, RouteResult, LocationOption } from '@/lib/types';
 import { aStar } from '@/lib/aStarAlgorithm';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -82,14 +83,12 @@ const Index = () => {
   // Load graph data on mount
   useEffect(() => {
     setIsLoading(true);
-    // Simulate async loading of graph data
     setTimeout(() => {
       setGraphData(sampleGraphData);
       setIsLoading(false);
-    }, 500);
+    }, 800);
   }, []);
 
-  // Convert graph nodes to location options
   const locationOptions: LocationOption[] = graphData
     ? Object.values(graphData.nodes).map(node => ({
         id: node.id,
@@ -100,7 +99,6 @@ const Index = () => {
     : [];
 
   const handleFindRoute = async () => {
-    // Validate inputs
     if (!startLocation || !endLocation) {
       setError('Please select both start and end locations');
       toast({
@@ -130,20 +128,20 @@ const Index = () => {
       setIsLoading(true);
       setError(null);
 
-      // Call A* algorithm
+      // Simulate processing time for visual feedback
+      await new Promise(resolve => setTimeout(resolve, 600));
+
       const result = aStar(startLocation.id, endLocation.id, graphData);
 
       if (!result) {
         throw new Error('No path found between selected locations');
       }
 
-      // Convert path to coordinates
       const coordinates: [number, number][] = result.path.map(nodeId => {
         const node = graphData.nodes[nodeId];
         return [node.lat, node.lon];
       });
 
-      // Calculate estimated time (average speed: 60 km/h)
       const estimatedTimeHours = result.distance / 60;
       const estimatedTimeMinutes = estimatedTimeHours * 60;
 
@@ -157,14 +155,14 @@ const Index = () => {
       setRouteResult(routeData);
       
       toast({
-        title: 'Route Found!',
-        description: `Distance: ${result.distance.toFixed(2)} km • Time: ${estimatedTimeMinutes.toFixed(0)} min`,
+        title: '✓ Route Calculated',
+        description: `Optimal path found: ${result.distance.toFixed(2)} km in ${estimatedTimeMinutes.toFixed(0)} min`,
       });
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to calculate route';
       setError(errorMessage);
       toast({
-        title: 'Error',
+        title: 'Calculation Error',
         description: errorMessage,
         variant: 'destructive',
       });
@@ -176,9 +174,15 @@ const Index = () => {
   if (!graphData) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex items-center gap-3">
-          <Loader2 className="w-6 h-6 animate-spin text-primary" />
-          <p className="text-lg text-muted-foreground">Loading road network data...</p>
+        <div className="text-center space-y-4">
+          <div className="relative w-16 h-16 mx-auto">
+            <div className="absolute inset-0 rounded-full gradient-primary opacity-20 blur-xl animate-pulse" />
+            <Loader2 className="w-16 h-16 animate-spin text-primary relative" />
+          </div>
+          <div>
+            <p className="text-lg font-medium text-foreground">Initializing A* Engine</p>
+            <p className="text-sm text-muted-foreground mt-1">Loading Kuala Lumpur road network...</p>
+          </div>
         </div>
       </div>
     );
@@ -186,11 +190,13 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <main className="container mx-auto px-4 py-6">
-        <div className="grid lg:grid-cols-[400px,1fr] gap-6 h-[calc(100vh-3rem)]">
-          {/* Left Column - Controls and Summary */}
-          <div className="space-y-6 overflow-y-auto">
-            <div className="bg-card border border-border rounded-lg p-6 shadow-sm">
+      <Header />
+      
+      <main className="container mx-auto px-4 py-6 lg:py-8">
+        <div className="grid lg:grid-cols-[420px,1fr] gap-6 lg:gap-8" style={{ height: 'calc(100vh - 180px)' }}>
+          {/* Left Panel - Controls and Summary */}
+          <div className="space-y-6 overflow-y-auto pr-2 animate-slide-up" style={{ maxHeight: 'calc(100vh - 180px)' }}>
+            <div className="gradient-card border border-border/50 rounded-2xl p-6 card-shadow">
               <InputControl
                 locations={locationOptions}
                 startLocation={startLocation}
@@ -203,17 +209,17 @@ const Index = () => {
             </div>
 
             {error && (
-              <Alert variant="destructive">
+              <Alert variant="destructive" className="animate-scale-in border-destructive/50 bg-destructive/10">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription className="font-medium">{error}</AlertDescription>
               </Alert>
             )}
 
             <RouteSummary routeResult={routeResult} />
           </div>
 
-          {/* Right Column - Map */}
-          <div className="h-full min-h-[400px]">
+          {/* Right Panel - Map */}
+          <div className="h-full min-h-[500px] animate-slide-up" style={{ animationDelay: '0.1s' }}>
             <MapDisplay routeResult={routeResult} />
           </div>
         </div>
