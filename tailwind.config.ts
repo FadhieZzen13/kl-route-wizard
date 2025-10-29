@@ -47,6 +47,9 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        "start-marker": "hsl(var(--start-marker))",
+        "end-marker": "hsl(var(--end-marker))",
+        "route-line": "hsl(var(--route-line))",
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
