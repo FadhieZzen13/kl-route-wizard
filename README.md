@@ -62,7 +62,7 @@ npm install --legacy-peer-deps
 
 - `src/lib/osmToGraph.ts` — minimal GeoJSON -> RoadGraph converter (demo only)
 - `src/data/sample_osm_excerpt.geojson` — small LineString sample between UPM and KLCC for demo
-- `src/lib/aStar.test.ts` — unit tests for the A* algorithm (vitest)
+- `src/lib/aStar.test.ts` — unit tests for the A\* algorithm (vitest)
 - `docs/LLM-Interaction-Log.md` — prompt log for the presentation
 - `docs/presentation.md` — 7-minute slide outline and speaker notes
 
