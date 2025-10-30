@@ -36,7 +36,8 @@ export function useRouteFinder(graphData: RoadGraph | null) {
         // Send coordinates to the server so it can resolve to its own node ids and compute the route
         const coordsPayload = { startLat: startLocation.lat, startLon: startLocation.lon, endLat: endLocation.lat, endLon: endLocation.lon };
         console.log('useRouteFinder: requesting server route', coordsPayload);
-        const resp = await fetch('/api/route', {
+        const API_BASE = (import.meta as any).env?.VITE_API_URL || '';
+        const resp = await fetch(`${API_BASE}/api/route`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(coordsPayload),

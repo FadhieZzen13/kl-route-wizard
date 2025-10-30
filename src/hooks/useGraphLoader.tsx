@@ -110,7 +110,8 @@ export function useGraphLoader() {
     setIsLoading(true);
     try {
       // Request the server-built graph (nodes + edges) instead of fetching the raw GeoJSON
-      const res = await fetch('/api/graph');
+      const API_BASE = (import.meta as any).env?.VITE_API_URL || '';
+      const res = await fetch(`${API_BASE}/api/graph`);
       if (!res.ok) throw new Error(`Failed to fetch graph from backend: ${res.status}`);
       const graph = await res.json();
       // The server returns { nodes, edges }

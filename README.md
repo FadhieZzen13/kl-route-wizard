@@ -133,3 +133,28 @@ netlify deploy --dir=dist --prod
 ```
 
 If you prefer CI-based deployment, Netlify will automatically deploy on pushes to the connected branch.
+
+---
+
+## Deploying to Vercel (frontend only, keep backend running)
+
+If you host the backend separately (recommended for the in-memory graph and A* service), deploy only the frontend to Vercel and point it at your running backend with an environment variable.
+
+1. Ensure your backend has a stable public URL, e.g. `https://api.example.com`.
+2. Update the frontend to use the `VITE_API_URL` environment variable (the app already supports this). In production Vercel will replace `import.meta.env.VITE_API_URL` with the value you set in the dashboard.
+3. In the Vercel dashboard: Project → Settings → Environment Variables, add `VITE_API_URL` with value `https://api.example.com` and set it for the Production environment.
+4. Commit and push to the branch Vercel watches (usually `main` or `production`). Vercel will build and atomically publish the new frontend. The backend remains running and will receive API calls at the URL you configured.
+
+Using the Vercel CLI:
+
+```bash
+# login and then set the env var for production
+npx vercel login
+npx vercel env add VITE_API_URL production
+# follow the prompt to enter your backend URL
+```
+
+Notes:
+- Keep your backend reachable at the provided URL; if the backend is local or behind NAT you must expose it (not recommended for production).
+- This pattern gives near-zero downtime: Vercel activates the new frontend only after a successful build.
+

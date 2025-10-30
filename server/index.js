@@ -154,21 +154,31 @@ function buildGraphFromGeoJSON(geo) {
 }
 
 try {
-  if (fs.existsSync(srcGeoJsonPath)) {
+  // Prefer loading a prebuilt serialized graph for fast startup.
+  if (fs.existsSync(fallbackGraphPath)) {
+    graph = JSON.parse(fs.readFileSync(fallbackGraphPath, 'utf8'));
+    console.log('Loaded serialized graph from', fallbackGraphPath, 'nodes=', Object.keys(graph.nodes).length);
+  } else if (fs.existsSync(srcGeoJsonPath)) {
     console.log('Loading GeoJSON from', srcGeoJsonPath);
     const raw = fs.readFileSync(srcGeoJsonPath, 'utf8');
     const geo = JSON.parse(raw);
     graph = buildGraphFromGeoJSON(geo);
     console.log('Built graph from GeoJSON: nodes=', Object.keys(graph.nodes).length, 'edgesKeys=', Object.keys(graph.edges).length, 'features=', (geo.features||[]).length);
-  } else if (fs.existsSync(fallbackGraphPath)) {
-    graph = JSON.parse(fs.readFileSync(fallbackGraphPath, 'utf8'));
-    console.log('Loaded fallback graph.json with', Object.keys(graph.nodes).length, 'nodes');
+    // write serialized graph to disk to speed future restarts (atomic write)
+    try {
+      const tmpPath = fallbackGraphPath + '.tmp';
+      fs.writeFileSync(tmpPath, JSON.stringify(graph));
+      fs.renameSync(tmpPath, fallbackGraphPath);
+      console.log('Wrote serialized graph to', fallbackGraphPath);
+    } catch (writeErr) {
+      console.warn('Failed to write serialized graph cache:', writeErr && writeErr.message);
+    }
   } else {
-    console.error('No graph source found (src/data/kl_highways.geojson or server/graph.json)');
+    console.error('No graph source found (server/graph.json or src/data/kl_highways.geojson)');
     process.exit(1);
   }
 } catch (e) {
-  console.error('Failed to build/load graph', e);
+  console.error('Failed to build/load graph', e && e.message);
   process.exit(1);
 }
 
