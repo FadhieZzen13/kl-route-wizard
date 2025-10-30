@@ -13,6 +13,7 @@ This project includes a `server/index.js` that runs a persistent Node process wh
 3. Deploy. Render will build the Docker image and start the service.
 
 Notes & tips
+
 - The Dockerfile copies the repository and installs server dependencies so `src/data/kl_highways.geojson` is available inside the container.
 - For production use, consider:
   - Adding a build step to cache a serialized graph (write `server/graph.json` after the first build) to speed restarts.
@@ -20,6 +21,7 @@ Notes & tips
   - Moving heavy state (large graph) to a persistent VM if you need to horizontally scale (server processes with local in-memory graphs are stateful).
 
 Alternate hosts
+
 - Railway, Fly.io, DigitalOcean App Platform, or a simple VM on AWS/GCP/Azure will also work. Use the `server/Dockerfile` above for portability.
 
-*** End of doc
+\*\*\* End of doc

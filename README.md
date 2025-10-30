@@ -138,7 +138,7 @@ If you prefer CI-based deployment, Netlify will automatically deploy on pushes t
 
 ## Deploying to Vercel (frontend only, keep backend running)
 
-If you host the backend separately (recommended for the in-memory graph and A* service), deploy only the frontend to Vercel and point it at your running backend with an environment variable.
+If you host the backend separately (recommended for the in-memory graph and A\* service), deploy only the frontend to Vercel and point it at your running backend with an environment variable.
 
 1. Ensure your backend has a stable public URL, e.g. `https://api.example.com`.
 2. Update the frontend to use the `VITE_API_URL` environment variable (the app already supports this). In production Vercel will replace `import.meta.env.VITE_API_URL` with the value you set in the dashboard.
@@ -155,6 +155,6 @@ npx vercel env add VITE_API_URL production
 ```
 
 Notes:
+
 - Keep your backend reachable at the provided URL; if the backend is local or behind NAT you must expose it (not recommended for production).
 - This pattern gives near-zero downtime: Vercel activates the new frontend only after a successful build.
-
