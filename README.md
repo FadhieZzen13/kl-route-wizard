@@ -1,108 +1,107 @@
-# Welcome to your Lovable project
+# KL Route Wizard
 
-## Project info
+A local web application for finding and visualizing shortest driving routes in Kuala Lumpur using A\* on an OSM-derived road graph.
 
-**URL**: https://lovable.dev/projects/598dbf34-8b5e-4083-9314-7baaead06ff6
+This repository contains a Vite + React + TypeScript app that demonstrates:
 
-## How can I edit this code?
+- Building a road graph from GeoJSON/OSM data
+- A\* pathfinding on the road graph with optional simulated closures
+- Turn-by-turn summary and route segment rendering
+- Leaflet map visualization that follows actual road geometry
+- Mobile-responsive UI optimizations for a usable phone layout
 
-There are several ways of editing your application.
+---
 
-**Use Lovable**
+## Features
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/598dbf34-8b5e-4083-9314-7baaead06ff6) and start prompting.
+- Compute shortest driving route between two selected points using A\*.
+- Preserve per-edge road geometry so the route polyline follows real roads.
+- Simulate road closures (disable nodes or whole streets) to test rerouting.
+- Turn-by-turn summary with heuristic compression of noisy short detours.
+- Shareable route links (Copy Link) that rebuild the route from node ids.
 
-Changes made via Lovable will be committed automatically to this repo.
+---
 
-**Use your preferred IDE**
+## Quick start (local development)
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
-```
-
-## Running locally (PowerShell - Windows)
-
-From the project root (`c:\kl-route-wizard`):
+Prerequisites: Node.js 18+ and npm
 
 ```powershell
+# Clone
+git clone <YOUR_GIT_URL>
+cd <YOUR_PROJECT_NAME>
+
 # Install dependencies
 npm install
 
-# Run unit tests (vitest)
-npm test
-
-# Start the dev server
+# Start dev server
 npm run dev
 ```
 
-If you encounter peer dependency errors during `npm install`, we recommend downgrading `react-leaflet` to a v4 release (already applied in this repository) to match React 18, or alternatively run:
+Open http://localhost:5173 (Vite will show the dev URL) and follow the UI to load the sample graph and calculate routes.
+
+If you encounter peer dependency problems on Windows, try:
 
 ```powershell
-# Quick workaround (less safe):
 npm install --legacy-peer-deps
 ```
 
-## Files added for the lab
+---
 
-- `src/lib/osmToGraph.ts` — minimal GeoJSON -> RoadGraph converter (demo only)
-- `src/data/sample_osm_excerpt.geojson` — small LineString sample between UPM and KLCC for demo
-- `src/lib/aStar.test.ts` — unit tests for the A\* algorithm (vitest)
-- `docs/LLM-Interaction-Log.md` — prompt log for the presentation
-- `docs/presentation.md` — 7-minute slide outline and speaker notes
+## Running tests
 
-## Notes
+This repo includes a small unit test for the A\* implementation (vitest):
 
-- The GeoJSON converter is intentionally simple for the lab demo. For production-quality routing you should use a full OSM parser and perform topology extraction (intersections, way tags, one-way handling, turn penalties).
-- Ensure to run the tests and a local smoke test before the live demo.
+```powershell
+npm test
+```
 
-**Edit a file directly in GitHub**
+---
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+## Project layout (high level)
 
-**Use GitHub Codespaces**
+- `src/` — application source
+  - `main.tsx`, `App.tsx` — app bootstrap
+  - `pages/Index.tsx` — main page and layout
+  - `components/MapDisplay.tsx` — Leaflet map and polyline rendering
+  - `components/InputControl.tsx` — start/end picker and find button
+  - `components/RouteSummary.tsx` — distance/time and turn-by-turn UI (includes Copy Link)
+  - `hooks/useGraphLoader.tsx` — load sample and OSM graphs
+  - `hooks/useRouteFinder.tsx` — wrapper around A\* and route enrichment
+  - `lib/aStarAlgorithm.ts` — A\* implementation and path reconstruction
+  - `lib/osmToGraph.ts` — minimal GeoJSON/Overpass -> graph converter
+  - `lib/share.ts` — small helpers to encode/decode shared route links
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+---
 
-## What technologies are used for this project?
+## Notes & caveats
 
-This project is built with:
+- The GeoJSON -> graph converter in `src/lib/osmToGraph.ts` is intentionally minimal for demo purposes. For production routing you should use a complete OSM extraction pipeline.
+- Exporting a map snapshot/PDF from the browser can be blocked by tile server CORS rules. "Copy Link" is implemented as the primary sharing mechanism because it is reliable and client-only.
+- Average speed and travel time are estimated heuristically (default 35 km/h) — adjust in `useRouteFinder` if you need different assumptions.
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+---
 
-## How can I deploy this project?
+## How sharing (Copy Link) works
 
-Simply open [Lovable](https://lovable.dev/projects/598dbf34-8b5e-4083-9314-7baaead06ff6) and click on Share -> Publish.
+When you click "Copy Link" in the route summary the app encodes the route's node id sequence into the URL as a query parameter (e.g. `?route=...`). When that URL is opened later the app reads the parameter and reconstructs the route from the saved node ids if the graph data is available.
 
-## Can I connect a custom domain to my Lovable project?
+This is a lightweight, serverless sharing mechanism. For very long routes we can later switch to a more compact encoder (polyline) or a short-link service.
 
-Yes, you can!
+---
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+## Contributing
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+If you'd like to contribute:
+
+1. Create a branch from `main` or your working branch.
+2. Make changes and run tests locally.
+3. Open a PR with a clear description of the change.
+
+If you want help adding a feature (export PDF, link-shortening, or server-side snapshot), tell me which one and I can implement a first pass.
+
+---
+
+## License
+
+This project is provided "as-is" for demo and learning purposes. Add a license file if you plan to publish or share it widely.
