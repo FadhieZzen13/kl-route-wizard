@@ -1,0 +1,26 @@
+{
+  "nodes": {
+    "kl001": { "id": "kl001", "lat": 3.1390, "lon": 101.6869, "name": "KLCC" },
+    "kl002": { "id": "kl002", "lat": 3.1478, "lon": 101.6953, "name": "Petronas Twin Towers" },
+    "kl003": { "id": "kl003", "lat": 3.1412, "lon": 101.6882, "name": "Suria KLCC" },
+    "kl004": { "id": "kl004", "lat": 3.1319, "lon": 101.6841, "name": "Bukit Bintang" },
+    "kl005": { "id": "kl005", "lat": 3.1466, "lon": 101.6958, "name": "Batu Caves Junction" },
+    "kl006": { "id": "kl006", "lat": 3.1570, "lon": 101.7120, "name": "Titiwangsa" },
+    "kl007": { "id": "kl007", "lat": 3.1193, "lon": 101.6767, "name": "KL Sentral" },
+    "kl008": { "id": "kl008", "lat": 3.1520, "lon": 101.7010, "name": "Ampang Park" },
+    "kl009": { "id": "kl009", "lat": 3.1280, "lon": 101.6920, "name": "Pavilion KL" },
+    "kl010": { "id": "kl010", "lat": 3.1540, "lon": 101.7150, "name": "PWTC" }
+  },
+  "edges": {
+    "kl001": [ { "target": "kl002", "distance": 1.2 }, { "target": "kl003", "distance": 0.3 }, { "target": "kl004", "distance": 1.5 } ],
+    "kl002": [ { "target": "kl001", "distance": 1.2 }, { "target": "kl005", "distance": 2.1 }, { "target": "kl008", "distance": 1.4 } ],
+    "kl003": [ { "target": "kl001", "distance": 0.3 }, { "target": "kl009", "distance": 0.8 } ],
+    "kl004": [ { "target": "kl001", "distance": 1.5 }, { "target": "kl007", "distance": 2.0 }, { "target": "kl009", "distance": 0.5 } ],
+    "kl005": [ { "target": "kl002", "distance": 2.1 }, { "target": "kl006", "distance": 2.3 }, { "target": "kl008", "distance": 1.8 } ],
+    "kl006": [ { "target": "kl005", "distance": 2.3 }, { "target": "kl010", "distance": 1.2 } ],
+    "kl007": [ { "target": "kl004", "distance": 2.0 } ],
+    "kl008": [ { "target": "kl002", "distance": 1.4 }, { "target": "kl005", "distance": 1.8 }, { "target": "kl010", "distance": 1.5 } ],
+    "kl009": [ { "target": "kl003", "distance": 0.8 }, { "target": "kl004", "distance": 0.5 } ],
+    "kl010": [ { "target": "kl006", "distance": 1.2 }, { "target": "kl008", "distance": 1.5 } ]
+  }
+}

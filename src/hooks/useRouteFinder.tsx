@@ -30,7 +30,33 @@ export function useRouteFinder(graphData: RoadGraph | null) {
     try {
       setIsLoading(true);
       setError(null);
-  const result = aStar(startLocation.id, endLocation.id, graphData, options);
+      // First try server-side routing for potentially faster / centralized compute
+      let result = null as any;
+      try {
+        // Send coordinates to the server so it can resolve to its own node ids and compute the route
+        const coordsPayload = { startLat: startLocation.lat, startLon: startLocation.lon, endLat: endLocation.lat, endLon: endLocation.lon };
+        console.log('useRouteFinder: requesting server route', coordsPayload);
+        const resp = await fetch('/api/route', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(coordsPayload),
+        });
+        if (resp.ok) {
+          const json = await resp.json();
+          // server returns { path, distance, segments }
+          result = json;
+        } else {
+          // fallback to client-side if server says not found or error
+          console.warn('Server route request failed, falling back to client A*', resp.status);
+        }
+      } catch (e) {
+        // network error or server not running — fallback to client-side A*
+        console.warn('Server route call failed, using client-side A*', e);
+      }
+
+      if (!result) {
+        result = aStar(startLocation.id, endLocation.id, graphData, options);
+      }
       if (!result) {
         throw new Error('No path found between selected locations');
       }

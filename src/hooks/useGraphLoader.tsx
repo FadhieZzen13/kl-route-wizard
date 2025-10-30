@@ -109,11 +109,12 @@ export function useGraphLoader() {
   const loadOsmHighways = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/data/kl_highways.geojson');
-      if (!res.ok) throw new Error(`Failed to fetch KL highways geojson: ${res.status}`);
-      const geo = await res.json();
-      const converted = convertGeoJSONToRoadGraph(geo);
-      setGraphData(converted);
+      // Request the server-built graph (nodes + edges) instead of fetching the raw GeoJSON
+      const res = await fetch('/api/graph');
+      if (!res.ok) throw new Error(`Failed to fetch graph from backend: ${res.status}`);
+      const graph = await res.json();
+      // The server returns { nodes, edges }
+      setGraphData({ nodes: graph.nodes, edges: graph.edges });
       setGraphSource('osm-highways');
     } catch (err) {
       setError((err as Error).message);
