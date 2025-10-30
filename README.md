@@ -105,3 +105,31 @@ If you want help adding a feature (export PDF, link-shortening, or server-side s
 ## License
 
 This project is provided "as-is" for demo and learning purposes. Add a license file if you plan to publish or share it widely.
+
+---
+
+## Deploying to Netlify (quick)
+
+This project is ready to deploy to Netlify as a static site. The repository includes a `netlify.toml` and a `_redirects` file in `public/` so single-page app routing will work correctly.
+
+Steps:
+
+1. Push your branch to GitHub (for example `dhafa-test`).
+2. Go to https://app.netlify.com and create a new site → "Import from Git" → choose your repository and branch.
+3. Netlify should auto-detect the Vite app. If prompted, use:
+
+- Build command: `npm run build`
+- Publish directory: `dist`
+
+4. Deploy. Netlify will run the build and publish the `dist/` folder.
+
+Optional: deploy from your machine using the Netlify CLI:
+
+```powershell
+npm i -g netlify-cli
+netlify login
+# run the one-time deploy to create a site id, or use --prod to publish directly
+netlify deploy --dir=dist --prod
+```
+
+If you prefer CI-based deployment, Netlify will automatically deploy on pushes to the connected branch.
