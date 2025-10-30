@@ -282,7 +282,7 @@ const Index = () => {
     // Use flexible layout to avoid hard viewport locking which can cause overflow on some devices
     <div className="min-h-screen flex flex-col bg-background">
       <Header />
-      <main className="w-full max-w-none px-2 sm:px-4 py-4 sm:py-6 lg:py-8 flex-1 overflow-hidden">
+  <main className="w-full max-w-none px-2 sm:px-4 py-4 sm:py-6 lg:py-8 flex-1 overflow-hidden pb-16">
         {/* Mobile: map on top, controls/cards below. Desktop: grid */}
         <div className="flex flex-col lg:grid lg:grid-cols-[420px,1fr] lg:h-full h-full gap-4 sm:gap-6 lg:gap-8" style={{ gridTemplateColumns: leftColWidth ? `${leftColWidth}px 1fr` : undefined }}>
           {isMobileView ? (
@@ -331,7 +331,7 @@ const Index = () => {
       </main>
 
       {/* Bottom navbar / footer (kept on all viewports) */}
-      <footer className="border-t border-border/20 bg-card/80 text-sm text-muted-foreground py-3 px-4">
+      <footer className="fixed bottom-0 left-0 right-0 z-40 border-t border-border/20 bg-card/90 text-sm text-muted-foreground py-3 px-4">
         <div className="max-w-none mx-auto flex items-center justify-between">
           <div>© {new Date().getFullYear()} Dhafa · Fadhie · Ibrahim</div>
           <div className="hidden sm:block text-xs text-muted-foreground">Built for Kuala Lumpur route optimization</div>
