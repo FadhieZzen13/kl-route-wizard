@@ -1,10 +1,14 @@
 services:
   - type: web
     name: kl-route-wizard-backend
-    env: docker
-    dockerfilePath: server/Dockerfile
-    buildCommand: ""
-    startCommand: "node server/index.js"
+    # Use Render's regular (non-Docker) build so we can run a build step that
+    # installs server dependencies inside the build environment. If you prefer
+    # Docker, set `env: docker` and Render will use server/Dockerfile instead.
+    env: node
+    # Ensure server deps are installed during the build (fixes "Cannot find module 'express'")
+    buildCommand: "npm --prefix server ci && npm ci"
+    # Run the server using the server package.json start script
+    startCommand: "npm --prefix server start"
     envVars:
       - key: PORT
         value: "5001"
