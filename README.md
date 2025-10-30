@@ -36,6 +36,41 @@ npm i
 npm run dev
 ```
 
+## Running locally (PowerShell - Windows)
+
+From the project root (`c:\kl-route-wizard`):
+
+```powershell
+# Install dependencies
+npm install
+
+# Run unit tests (vitest)
+npm test
+
+# Start the dev server
+npm run dev
+```
+
+If you encounter peer dependency errors during `npm install`, we recommend downgrading `react-leaflet` to a v4 release (already applied in this repository) to match React 18, or alternatively run:
+
+```powershell
+# Quick workaround (less safe):
+npm install --legacy-peer-deps
+```
+
+## Files added for the lab
+
+- `src/lib/osmToGraph.ts` — minimal GeoJSON -> RoadGraph converter (demo only)
+- `src/data/sample_osm_excerpt.geojson` — small LineString sample between UPM and KLCC for demo
+- `src/lib/aStar.test.ts` — unit tests for the A\* algorithm (vitest)
+- `docs/LLM-Interaction-Log.md` — prompt log for the presentation
+- `docs/presentation.md` — 7-minute slide outline and speaker notes
+
+## Notes
+
+- The GeoJSON converter is intentionally simple for the lab demo. For production-quality routing you should use a full OSM parser and perform topology extraction (intersections, way tags, one-way handling, turn penalties).
+- Ensure to run the tests and a local smoke test before the live demo.
+
 **Edit a file directly in GitHub**
 
 - Navigate to the desired file(s).

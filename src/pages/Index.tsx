@@ -8,6 +8,8 @@ import { aStar } from '@/lib/aStarAlgorithm';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import convertGeoJSONToRoadGraph from '@/lib/osmToGraph';
+import { Button } from '@/components/ui/button';
 
 // Sample road graph data for Kuala Lumpur
 const sampleGraphData: RoadGraph = {
@@ -73,6 +75,7 @@ const sampleGraphData: RoadGraph = {
 
 const Index = () => {
   const [graphData, setGraphData] = useState<RoadGraph | null>(null);
+  const [graphSource, setGraphSource] = useState<'sample' | 'osm' | 'osm-highways'>('sample');
   const [startLocation, setStartLocation] = useState<LocationOption | null>(null);
   const [endLocation, setEndLocation] = useState<LocationOption | null>(null);
   const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
@@ -80,22 +83,116 @@ const Index = () => {
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
 
-  // Load graph data on mount
+  // Load KL highways graph data on mount (default)
   useEffect(() => {
-    setIsLoading(true);
-    setTimeout(() => {
-      setGraphData(sampleGraphData);
-      setIsLoading(false);
-    }, 800);
+    // Use requestIdleCallback for smoother UI and faster load
+    const loadKLHighways = async () => {
+      setIsLoading(true);
+      try {
+        const res = await fetch('/src/data/kl_highways.geojson');
+        if (!res.ok) throw new Error(`Failed to fetch KL highways geojson: ${res.status}`);
+        const geo = await res.json();
+        // Defer heavy conversion to idle time for better responsiveness
+        (window as any).requestIdleCallback(() => {
+          const converted = convertGeoJSONToRoadGraph(geo);
+          setGraphData(converted);
+          setGraphSource('osm-highways');
+          setIsLoading(false);
+        });
+      } catch (err) {
+        setError((err as Error).message);
+        setIsLoading(false);
+      }
+    };
+    loadKLHighways();
   }, []);
 
+  // Helper to load OSM GeoJSON sample and convert to RoadGraph
+  const loadOsmSample = async () => {
+    try {
+      setIsLoading(true);
+      // fetch the sample geojson at runtime to avoid TS module issues
+      const res = await fetch('/src/data/sample_osm_excerpt.geojson');
+      if (!res.ok) throw new Error(`Failed to fetch sample geojson: ${res.status}`);
+      const sampleGeo = await res.json();
+      const converted = convertGeoJSONToRoadGraph(sampleGeo as any);
+      // map node ids to nicer names for location selection
+      // we keep node ids as keys but generate LocationOption list elsewhere
+      setGraphData(converted);
+      setGraphSource('osm');
+      setStartLocation(null);
+      setEndLocation(null);
+      toast({ title: 'OSM sample loaded', description: 'Converted GeoJSON -> RoadGraph' });
+    } catch (err) {
+      toast({ title: 'Conversion failed', description: (err as Error).message, variant: 'destructive' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // Helper to load real KL highways GeoJSON and convert to RoadGraph
+  const loadOsmHighways = async () => {
+    try {
+      setIsLoading(true);
+      // fetch the real KL highways geojson
+      const res = await fetch('/src/data/kl_highways.geojson');
+      if (!res.ok) throw new Error(`Failed to fetch KL highways geojson: ${res.status}`);
+      const geo = await res.json();
+      const converted = convertGeoJSONToRoadGraph(geo);
+      setGraphData(converted);
+      setGraphSource('osm-highways');
+      setStartLocation(null);
+      setEndLocation(null);
+      toast({ title: 'KL highways loaded', description: 'Converted OSM highways to graph' });
+    } catch (err) {
+      toast({ title: 'Conversion failed', description: (err as Error).message, variant: 'destructive' });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const useSampleGraph = () => {
+    setGraphData(sampleGraphData);
+    setGraphSource('sample');
+    setStartLocation(null);
+    setEndLocation(null);
+    toast({ title: 'Sample graph loaded', description: 'Using built-in demo graph' });
+  };
+
+  // Filter location options for large OSM graphs
+  // Helper to find largest connected component in the graph
+  function getLargestComponent(graph: RoadGraph): Set<string> {
+    const visited = new Set<string>();
+    let largest = new Set<string>();
+    for (const nodeId of Object.keys(graph.nodes)) {
+      if (visited.has(nodeId)) continue;
+      const component = new Set<string>();
+      const stack = [nodeId];
+      while (stack.length) {
+        const curr = stack.pop()!;
+        if (visited.has(curr)) continue;
+        visited.add(curr);
+        component.add(curr);
+        for (const edge of graph.edges[curr] || []) {
+          if (!visited.has(edge.target)) stack.push(edge.target);
+        }
+      }
+      if (component.size > largest.size) largest = component;
+    }
+    return largest;
+  }
+
+  const largestComponent = graphData ? getLargestComponent(graphData) : new Set();
+
   const locationOptions: LocationOption[] = graphData
-    ? Object.values(graphData.nodes).map(node => ({
-        id: node.id,
-        name: node.name || node.id,
-        lat: node.lat,
-        lon: node.lon,
-      }))
+    ? Object.values(graphData.nodes)
+        .filter((node) => largestComponent.has(node.id) && node.name)
+        .map(node => ({
+          id: node.id,
+          name: node.name!,
+          lat: node.lat,
+          lon: node.lon,
+        }))
     : [];
 
   const handleFindRoute = async () => {
@@ -128,9 +225,7 @@ const Index = () => {
       setIsLoading(true);
       setError(null);
 
-      // Simulate processing time for visual feedback
-      await new Promise(resolve => setTimeout(resolve, 600));
-
+      // Run route calculation instantly (no artificial delay)
       const result = aStar(startLocation.id, endLocation.id, graphData);
 
       if (!result) {
@@ -153,7 +248,6 @@ const Index = () => {
       };
 
       setRouteResult(routeData);
-      
       toast({
         title: '✓ Route Calculated',
         description: `Optimal path found: ${result.distance.toFixed(2)} km in ${estimatedTimeMinutes.toFixed(0)} min`,
@@ -197,6 +291,12 @@ const Index = () => {
           {/* Left Panel - Controls and Summary */}
           <div className="space-y-6 overflow-y-auto pr-2 animate-slide-up" style={{ maxHeight: 'calc(100vh - 180px)' }}>
             <div className="gradient-card border border-border/50 rounded-2xl p-6 card-shadow">
+              <div className="flex gap-3 items-center mb-4">
+                <Button size="sm" variant={graphSource === 'osm-highways' ? 'secondary' : 'outline'} onClick={loadOsmHighways}>
+                  Load KL Highways
+                </Button>
+                <div className="text-sm text-muted-foreground ml-auto">Graph: {graphSource.toUpperCase()}</div>
+              </div>
               <InputControl
                 locations={locationOptions}
                 startLocation={startLocation}
