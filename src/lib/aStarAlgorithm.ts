@@ -7,6 +7,13 @@ interface AStarNode {
   parent: string | null;
 }
 
+export interface RouteSegment {
+  from: string;
+  to: string;
+  distance: number;
+  geometry?: [number, number][];
+}
+
 // Haversine formula to calculate distance between two coordinates
 function haversine(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const R = 6371; // Earth's radius in kilometers
@@ -25,8 +32,9 @@ function haversine(lat1: number, lon1: number, lat2: number, lon2: number): numb
 export function aStar(
   startId: string,
   endId: string,
-  graph: RoadGraph
-): { path: string[]; distance: number } | null {
+  graph: RoadGraph,
+  options?: { disabledNodes?: Set<string>; disabledEdges?: Set<string> }
+): { path: string[]; distance: number; segments: RouteSegment[] } | null {
   
   if (!graph.nodes[startId] || !graph.nodes[endId]) {
     throw new Error('Invalid start or end node');
@@ -64,20 +72,28 @@ export function aStar(
 
     // Check if we reached the goal
     if (currentId === endId) {
-      return reconstructPath(nodes, currentId);
+      return reconstructPathWithSegments(nodes, currentId, graph);
     }
 
     openSet.delete(currentId);
     closedSet.add(currentId);
 
     const currentNode = graph.nodes[currentId];
-    const neighbors = graph.edges[currentId] || [];
+  // Skip processing if current node is disabled
+  if (options?.disabledNodes?.has(currentId)) continue;
+
+  const neighbors = graph.edges[currentId] || [];
 
     // Process each neighbor
     for (const edge of neighbors) {
       const neighborId = edge.target;
       
-      if (closedSet.has(neighborId)) continue;
+  if (closedSet.has(neighborId)) continue;
+  // Skip neighbor if disabled
+  if (options?.disabledNodes?.has(neighborId)) continue;
+  // Skip edge if disabled (use "from->to" key)
+  const edgeKey = `${currentId}->${neighborId}`;
+  if (options?.disabledEdges?.has(edgeKey)) continue;
       
       const neighborNode = graph.nodes[neighborId];
       if (!neighborNode) continue;
@@ -110,19 +126,26 @@ export function aStar(
   return null; // No path found
 }
 
-function reconstructPath(
+function reconstructPathWithSegments(
   nodes: Record<string, AStarNode>,
-  endId: string
-): { path: string[]; distance: number } {
+  endId: string,
+  graph: RoadGraph
+): { path: string[]; distance: number; segments: RouteSegment[] } {
   const path: string[] = [];
   let currentId: string | null = endId;
-  
   while (currentId !== null) {
     path.unshift(currentId);
     currentId = nodes[currentId].parent;
   }
-  
   const distance = nodes[endId].gScore;
-  
-  return { path, distance };
+  // Build segments for turn-by-turn details
+  const segments: { from: string; to: string; distance: number; geometry?: [number, number][] }[] = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const from = path[i];
+    const to = path[i + 1];
+    // Find edge distance
+    const edge = graph.edges[from]?.find(e => e.target === to);
+    segments.push({ from, to, distance: edge ? edge.distance : 0, geometry: edge?.geometry });
+  }
+  return { path, distance, segments };
 }

@@ -8,6 +8,8 @@ export interface GraphNode {
 export interface GraphEdge {
   target: string;
   distance: number;
+  // Optional geometry for this edge as sequence of [lat, lon] coordinates
+  geometry?: [number, number][];
 }
 
 export interface RoadGraph {
@@ -20,6 +22,7 @@ export interface RouteResult {
   distance: number;
   coordinates: [number, number][];
   estimatedTime: number;
+  segments?: { from: string; to: string; distance: number; fromName?: string; toName?: string; geometry?: [number, number][] }[];
 }
 
 export interface LocationOption {

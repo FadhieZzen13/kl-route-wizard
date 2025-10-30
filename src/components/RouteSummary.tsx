@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { RouteResult } from "@/lib/types";
 import { Route, Clock, Navigation, TrendingUp } from "lucide-react";
+import { Button } from '@/components/ui/button';
 
 interface RouteSummaryProps {
   routeResult: RouteResult | null;
@@ -77,6 +78,99 @@ export const RouteSummary = ({ routeResult }: RouteSummaryProps) => {
               <span>A* Algorithm • {routeResult.path.length} waypoints • 35 km/h avg</span>
             </div>
           </div>
+
+          {/* Turn-by-turn directions */}
+          {routeResult.segments && routeResult.segments.length > 0 && (
+            <div className="mt-4">
+              <h3 className="text-sm font-medium mb-2">Turn-by-turn</h3>
+              {(() => {
+                const segs = routeResult.segments || [];
+                if (segs.length === 0) return null;
+
+                // Build sequence of street names and accumulate per-street distance
+                const names: string[] = [];
+                const dists: number[] = [];
+
+                // start with first segment's from street
+                names.push((segs[0].fromName || segs[0].from).toString());
+                dists.push(0);
+
+                for (const s of segs) {
+                  const toStreet = (s.toName || s.to).toString();
+                  // add distance to current street bucket
+                  dists[dists.length - 1] += s.distance;
+                  // if next street is different, append it as new bucket (distance will start accumulating on next iterations)
+                  if (toStreet !== names[names.length - 1]) {
+                    names.push(toStreet);
+                    dists.push(0);
+                  }
+                }
+
+                // Heuristic: collapse very short intermediate visits of the form A -> B -> A where B is tiny
+                const MIN_SHORT_KM = 0.05; // 50 meters
+                let changed = true;
+                while (changed) {
+                  changed = false;
+                  for (let i = 1; i + 1 < names.length; i++) {
+                    if (names[i - 1] === names[i + 1] && dists[i] < MIN_SHORT_KM) {
+                      // merge B into neighbors: add its distance to previous bucket and remove middle
+                      dists[i - 1] += dists[i];
+                      names.splice(i, 1);
+                      dists.splice(i, 1);
+                      changed = true;
+                      break;
+                    }
+                  }
+                }
+
+                // If after collapsing we still only have one street, show single-line summary
+                if (names.length === 1) {
+                  return (
+                    <div className="p-2 bg-muted/5 rounded-md text-sm text-muted-foreground">
+                      <div className="font-medium text-foreground">{names[0]}</div>
+                      <div className="text-xs mt-1">{dists[0].toFixed(2)} km</div>
+                    </div>
+                  );
+                }
+
+                // Build transitions: each entry is names[i] -> names[i+1] with distance spent on names[i]
+                const rawInstructions = names.slice(0, -1).map((n, i) => ({ from: n, to: names[i + 1], distance: dists[i] }));
+
+                // Filter out noisy same->same entries (e.g., Jalan Pudu → Jalan Pudu) by merging their distance
+                const instructions: { from: string; to: string; distance: number }[] = [];
+                for (const ins of rawInstructions) {
+                  if (ins.from === ins.to) {
+                    // merge into previous instruction if exists, otherwise accumulate (rare)
+                    if (instructions.length > 0) {
+                      instructions[instructions.length - 1].distance += ins.distance;
+                    } else {
+                      instructions.push(ins);
+                    }
+                  } else {
+                    instructions.push(ins);
+                  }
+                }
+
+                return (
+                  <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
+                    {instructions.map((ins, idx) => (
+                      <li key={`${ins.from}-${ins.to}-${idx}`} className="p-2 bg-muted/5 rounded-md">
+                        <div className="font-medium text-foreground">
+                          {ins.from} → {ins.to}
+                        </div>
+                        <div className="text-xs text-muted-foreground">{ins.distance.toFixed(2)} km</div>
+                      </li>
+                    ))}
+                  </ol>
+                );
+              })()}
+
+              <div className="mt-3 flex gap-2">
+                <Button size="sm" variant="outline">Export PDF</Button>
+                <Button size="sm">Copy Link</Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </Card>

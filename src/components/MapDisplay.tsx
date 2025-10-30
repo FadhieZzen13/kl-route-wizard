@@ -13,9 +13,11 @@ L.Icon.Default.mergeOptions({
 
 interface MapDisplayProps {
   routeResult: RouteResult | null;
+  // simple numeric trigger to force map invalidateSize when layout changes (e.g., left panel hide/show)
+  resizeTrigger?: number;
 }
 
-export const MapDisplay = ({ routeResult }: MapDisplayProps) => {
+export const MapDisplay = ({ routeResult, resizeTrigger }: MapDisplayProps) => {
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
@@ -175,6 +177,16 @@ export const MapDisplay = ({ routeResult }: MapDisplayProps) => {
       mapRef.current.fitBounds(bounds, { padding: [80, 80], maxZoom: 14 });
     }
   }, [routeResult]);
+
+  // When layout changes on parent (left panel toggle), force Leaflet to recalculate size
+  useEffect(() => {
+    if (!mapRef.current) return;
+    // small timeout to let CSS transitions finish
+    const t = setTimeout(() => {
+      try { mapRef.current?.invalidateSize(); } catch (e) { /* ignore */ }
+    }, 120);
+    return () => clearTimeout(t);
+  }, [resizeTrigger]);
 
   return (
     <div className="relative w-full h-full group">

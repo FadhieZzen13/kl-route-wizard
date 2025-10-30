@@ -50,8 +50,10 @@ export function convertGeoJSONToRoadGraph(geojson: any): RoadGraph {
           const b = String(el.nodes[i]);
           if (nodes[a] && nodes[b]) {
             const dist = haversine(nodes[a].lat, nodes[a].lon, nodes[b].lat, nodes[b].lon);
-            edges[a].push({ target: b, distance: parseFloat(dist.toFixed(4)) });
-            edges[b].push({ target: a, distance: parseFloat(dist.toFixed(4)) });
+            // geometry as straight line between two OSM nodes
+            const geom = [ [nodes[a].lat, nodes[a].lon], [nodes[b].lat, nodes[b].lon] ] as [number, number][];
+            edges[a].push({ target: b, distance: parseFloat(dist.toFixed(4)), geometry: geom });
+            edges[b].push({ target: a, distance: parseFloat(dist.toFixed(4)), geometry: geom.slice().reverse() });
           }
         }
       }
@@ -90,20 +92,24 @@ export function convertGeoJSONToRoadGraph(geojson: any): RoadGraph {
   function processLine(coords: number[][], name?: string, oneway?: boolean) {
     // Only create nodes for endpoints and intersections
     let prevKey: string | null = null;
+    let prevIndex: number | null = null;
     for (let i = 0; i < coords.length; i++) {
       const [lon, lat] = coords[i];
       const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
       // Only create node if endpoint or intersection
       if (i === 0 || i === coords.length - 1 || coordCount[key] > 1) {
         const nodeId = addCoordinate(lat, lon, name);
-        if (prevKey) {
+        if (prevKey !== null && prevIndex !== null) {
           const dist = haversine(nodes[prevKey].lat, nodes[prevKey].lon, lat, lon);
-          edges[prevKey].push({ target: nodeId, distance: parseFloat(dist.toFixed(4)) });
+          // build geometry from the original coords between prevIndex and i (inclusive)
+          const geomSlice = coords.slice(prevIndex, i + 1).map(([lonn, latt]) => [latt, lonn]) as [number, number][];
+          edges[prevKey].push({ target: nodeId, distance: parseFloat(dist.toFixed(4)), geometry: geomSlice });
           if (!oneway) {
-            edges[nodeId].push({ target: prevKey, distance: parseFloat(dist.toFixed(4)) });
+            edges[nodeId].push({ target: prevKey, distance: parseFloat(dist.toFixed(4)), geometry: geomSlice.slice().reverse() });
           }
         }
         prevKey = nodeId;
+        prevIndex = i;
       }
     }
     // Fallback: connect nodes within 10 meters (0.01 km) if not already connected

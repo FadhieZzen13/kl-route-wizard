@@ -3,269 +3,221 @@ import { MapDisplay } from '@/components/MapDisplay';
 import { InputControl } from '@/components/InputControl';
 import { RouteSummary } from '@/components/RouteSummary';
 import { Header } from '@/components/Header';
-import { RoadGraph, RouteResult, LocationOption } from '@/lib/types';
-import { aStar } from '@/lib/aStarAlgorithm';
+import { LocationOption } from '@/lib/types';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import convertGeoJSONToRoadGraph from '@/lib/osmToGraph';
 import { Button } from '@/components/ui/button';
 
-// Sample road graph data for Kuala Lumpur
-const sampleGraphData: RoadGraph = {
-  nodes: {
-    'kl001': { id: 'kl001', lat: 3.1390, lon: 101.6869, name: 'KLCC' },
-    'kl002': { id: 'kl002', lat: 3.1478, lon: 101.6953, name: 'Petronas Twin Towers' },
-    'kl003': { id: 'kl003', lat: 3.1412, lon: 101.6882, name: 'Suria KLCC' },
-    'kl004': { id: 'kl004', lat: 3.1319, lon: 101.6841, name: 'Bukit Bintang' },
-    'kl005': { id: 'kl005', lat: 3.1466, lon: 101.6958, name: 'Batu Caves Junction' },
-    'kl006': { id: 'kl006', lat: 3.1570, lon: 101.7120, name: 'Titiwangsa' },
-    'kl007': { id: 'kl007', lat: 3.1193, lon: 101.6767, name: 'KL Sentral' },
-    'kl008': { id: 'kl008', lat: 3.1520, lon: 101.7010, name: 'Ampang Park' },
-    'kl009': { id: 'kl009', lat: 3.1280, lon: 101.6920, name: 'Pavilion KL' },
-    'kl010': { id: 'kl010', lat: 3.1540, lon: 101.7150, name: 'PWTC' },
-  },
-  edges: {
-    'kl001': [
-      { target: 'kl002', distance: 1.2 },
-      { target: 'kl003', distance: 0.3 },
-      { target: 'kl004', distance: 1.5 },
-    ],
-    'kl002': [
-      { target: 'kl001', distance: 1.2 },
-      { target: 'kl005', distance: 2.1 },
-      { target: 'kl008', distance: 1.4 },
-    ],
-    'kl003': [
-      { target: 'kl001', distance: 0.3 },
-      { target: 'kl009', distance: 0.8 },
-    ],
-    'kl004': [
-      { target: 'kl001', distance: 1.5 },
-      { target: 'kl007', distance: 2.0 },
-      { target: 'kl009', distance: 0.5 },
-    ],
-    'kl005': [
-      { target: 'kl002', distance: 2.1 },
-      { target: 'kl006', distance: 2.3 },
-      { target: 'kl008', distance: 1.8 },
-    ],
-    'kl006': [
-      { target: 'kl005', distance: 2.3 },
-      { target: 'kl010', distance: 1.2 },
-    ],
-    'kl007': [
-      { target: 'kl004', distance: 2.0 },
-    ],
-    'kl008': [
-      { target: 'kl002', distance: 1.4 },
-      { target: 'kl005', distance: 1.8 },
-      { target: 'kl010', distance: 1.5 },
-    ],
-    'kl009': [
-      { target: 'kl003', distance: 0.8 },
-      { target: 'kl004', distance: 0.5 },
-    ],
-    'kl010': [
-      { target: 'kl006', distance: 1.2 },
-      { target: 'kl008', distance: 1.5 },
-    ],
-  },
-};
+import { useGraphLoader } from '@/hooks/useGraphLoader';
+import { useRouteFinder } from '@/hooks/useRouteFinder';
+
+
 
 const Index = () => {
-  const [graphData, setGraphData] = useState<RoadGraph | null>(null);
-  const [graphSource, setGraphSource] = useState<'sample' | 'osm' | 'osm-highways'>('sample');
+  const { toast } = useToast();
   const [startLocation, setStartLocation] = useState<LocationOption | null>(null);
   const [endLocation, setEndLocation] = useState<LocationOption | null>(null);
-  const [routeResult, setRouteResult] = useState<RouteResult | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const { toast } = useToast();
+  const {
+    graphData,
+    graphSource,
+    isLoading: graphLoading,
+    error: graphError,
+    locationOptions,
+    loadOsmHighways,
+    loadOsmSample,
+    useSampleGraph,
+  } = useGraphLoader();
 
-  // Load KL highways graph data on mount (default)
-  useEffect(() => {
-    // Use requestIdleCallback for smoother UI and faster load
-    const loadKLHighways = async () => {
-      setIsLoading(true);
-      try {
-        const res = await fetch('/src/data/kl_highways.geojson');
-        if (!res.ok) throw new Error(`Failed to fetch KL highways geojson: ${res.status}`);
-        const geo = await res.json();
-        // Defer heavy conversion to idle time for better responsiveness
-        (window as any).requestIdleCallback(() => {
-          const converted = convertGeoJSONToRoadGraph(geo);
-          setGraphData(converted);
-          setGraphSource('osm-highways');
-          setIsLoading(false);
-        });
-      } catch (err) {
-        setError((err as Error).message);
-        setIsLoading(false);
+  const {
+    routeResult,
+    error: routeError,
+    isLoading: routeLoading,
+    findRoute,
+  } = useRouteFinder(graphData);
+
+  // Mobile: control visibility of left panel to give map full width on small screens
+  // default true for desktop; auto-close on small viewports after mount
+  const [leftOpen, setLeftOpen] = useState(true);
+  const [leftToggleCount, setLeftToggleCount] = useState(0);
+
+  // Simulated closures: list of node ids that are disabled
+  const [disabledNodes, setDisabledNodes] = useState<string[]>([]);
+  // Streets closed as a whole (by street name)
+  const [closedStreets, setClosedStreets] = useState<string[]>([]);
+  // Expanded groups for viewing individual nodes
+  const [expandedStreets, setExpandedStreets] = useState<Record<string, boolean>>({});
+  // Search query for filtering the closures list
+  const [closureQuery, setClosureQuery] = useState<string>('');
+
+  const toggleDisabledNode = (nodeId: string) => {
+    setDisabledNodes(prev =>
+      prev.includes(nodeId) ? prev.filter(id => id !== nodeId) : [...prev, nodeId]
+    );
+  };
+
+  const toggleStreetClosed = (streetName: string, nodeIds: string[]) => {
+    setClosedStreets(prev => {
+      if (prev.includes(streetName)) {
+        // remove street from closed list and remove its nodes from disabledNodes
+        setDisabledNodes(dprev => dprev.filter(id => !nodeIds.includes(id)));
+        return prev.filter(s => s !== streetName);
+      } else {
+        // add street and include all its node ids in disabledNodes
+        setDisabledNodes(dprev => Array.from(new Set([...dprev, ...nodeIds])));
+        return [...prev, streetName];
       }
-    };
-    loadKLHighways();
+    });
+  };
+
+  const toggleExpandStreet = (streetName: string) => {
+    setExpandedStreets(prev => ({ ...prev, [streetName]: !prev[streetName] }));
+  };
+
+  const isLoading = graphLoading || routeLoading;
+  const error = graphError || routeError;
+
+  // (No bottom-sheet in the mobile-left layout) -- sheet state removed
+
+  // On first render, if viewport is small, show the left info panel so the map becomes smaller and info sits on the left
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setLeftOpen(true);
+      }
+    } catch (e) {
+      // ignore in non-browser environments
+    }
   }, []);
 
-  // Helper to load OSM GeoJSON sample and convert to RoadGraph
-  const loadOsmSample = async () => {
-    try {
-      setIsLoading(true);
-      // fetch the sample geojson at runtime to avoid TS module issues
-      const res = await fetch('/src/data/sample_osm_excerpt.geojson');
-      if (!res.ok) throw new Error(`Failed to fetch sample geojson: ${res.status}`);
-      const sampleGeo = await res.json();
-      const converted = convertGeoJSONToRoadGraph(sampleGeo as any);
-      // map node ids to nicer names for location selection
-      // we keep node ids as keys but generate LocationOption list elsewhere
-      setGraphData(converted);
-      setGraphSource('osm');
-      setStartLocation(null);
-      setEndLocation(null);
-      toast({ title: 'OSM sample loaded', description: 'Converted GeoJSON -> RoadGraph' });
-    } catch (err) {
-      toast({ title: 'Conversion failed', description: (err as Error).message, variant: 'destructive' });
-    } finally {
-      setIsLoading(false);
+  // Responsive left-column width: use 240px on very small screens (<=380px), 300px default on mobile, and let lg breakpoint use CSS-defined 420px
+  const [leftColWidth, setLeftColWidth] = useState<number | null>(() => {
+    if (typeof window !== 'undefined') {
+      const w = window.innerWidth;
+      if (w <= 380) return 240;
+      if (w < 1024) return 300;
     }
-  };
+    return null; // null means use the lg CSS rule
+  });
 
-  // Helper to load real KL highways GeoJSON and convert to RoadGraph
-  const loadOsmHighways = async () => {
-    try {
-      setIsLoading(true);
-      // fetch the real KL highways geojson
-      const res = await fetch('/src/data/kl_highways.geojson');
-      if (!res.ok) throw new Error(`Failed to fetch KL highways geojson: ${res.status}`);
-      const geo = await res.json();
-      const converted = convertGeoJSONToRoadGraph(geo);
-      setGraphData(converted);
-      setGraphSource('osm-highways');
-      setStartLocation(null);
-      setEndLocation(null);
-      toast({ title: 'KL highways loaded', description: 'Converted OSM highways to graph' });
-    } catch (err) {
-      toast({ title: 'Conversion failed', description: (err as Error).message, variant: 'destructive' });
-    } finally {
-      setIsLoading(false);
+  useEffect(() => {
+    function onResize() {
+      const w = window.innerWidth;
+      if (w <= 380) setLeftColWidth(240);
+      else if (w < 1024) setLeftColWidth(300);
+      else setLeftColWidth(null);
     }
-  };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
-  const useSampleGraph = () => {
-    setGraphData(sampleGraphData);
-    setGraphSource('sample');
-    setStartLocation(null);
-    setEndLocation(null);
-    toast({ title: 'Sample graph loaded', description: 'Using built-in demo graph' });
-  };
+  // Controls content (shared between desktop left panel and mobile bottom sheet)
+  const controls = (
+    <>
+      <div className="gradient-card border border-border/50 rounded-2xl p-6 card-shadow">
+        <div className="flex gap-3 items-center mb-4">
+          <Button size="sm" variant={graphSource === 'osm-highways' ? 'secondary' : 'outline'} onClick={loadOsmHighways}>
+            Load KL Highways
+          </Button>
+          <div className="text-sm text-muted-foreground ml-auto">Graph: {graphSource.toUpperCase()}</div>
+        </div>
+        <InputControl
+          locations={locationOptions}
+          startLocation={startLocation}
+          endLocation={endLocation}
+          onStartSelect={setStartLocation}
+          onEndSelect={setEndLocation}
+          onFindRoute={() => findRoute(startLocation, endLocation, { disabledNodes: new Set(disabledNodes) })}
+          isLoading={isLoading}
+        />
+      </div>
 
-  // Filter location options for large OSM graphs
-  // Helper to find largest connected component in the graph
-  function getLargestComponent(graph: RoadGraph): Set<string> {
-    const visited = new Set<string>();
-    let largest = new Set<string>();
-    for (const nodeId of Object.keys(graph.nodes)) {
-      if (visited.has(nodeId)) continue;
-      const component = new Set<string>();
-      const stack = [nodeId];
-      while (stack.length) {
-        const curr = stack.pop()!;
-        if (visited.has(curr)) continue;
-        visited.add(curr);
-        component.add(curr);
-        for (const edge of graph.edges[curr] || []) {
-          if (!visited.has(edge.target)) stack.push(edge.target);
-        }
-      }
-      if (component.size > largest.size) largest = component;
-    }
-    return largest;
-  }
+      <div className="gradient-card border border-border/50 rounded-2xl p-4 card-shadow">
+        <h4 className="text-sm font-medium mb-2">Simulate Road Closures</h4>
+        <p className="text-xs text-muted-foreground mb-2">Close whole streets or individual nodes. A* will avoid disabled nodes.</p>
+        <div className="mb-3">
+          <input
+            aria-label="Search closures"
+            placeholder="Search street or node id..."
+            value={closureQuery}
+            onChange={(e) => setClosureQuery(e.target.value)}
+            className="w-full px-3 py-2 rounded-md border border-border/20 bg-background text-sm placeholder:text-muted-foreground focus:outline-none"
+          />
+        </div>
 
-  const largestComponent = graphData ? getLargestComponent(graphData) : new Set();
+        <div className="max-h-64 overflow-y-auto hide-scrollbar">
+          {/* Group locationOptions by name */}
+          {(() => {
+            const groups: Record<string, { id: string; lat: number; lon: number }[]> = {};
+            for (const loc of locationOptions) {
+              const key = loc.name || 'Unnamed';
+              groups[key] = groups[key] || [];
+              groups[key].push({ id: loc.id, lat: loc.lat, lon: loc.lon });
+            }
+            const q = (closureQuery || '').trim().toLowerCase();
+            let entries = Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
+            if (q) {
+              entries = entries.filter(([name, nodes]) => {
+                if (name.toLowerCase().includes(q)) return true;
+                return nodes.some(n => n.id.toLowerCase().includes(q) || `${n.lat},${n.lon}`.toLowerCase().includes(q));
+              });
+            }
 
-  const locationOptions: LocationOption[] = graphData
-    ? Object.values(graphData.nodes)
-        .filter((node) => largestComponent.has(node.id) && node.name)
-        .map(node => ({
-          id: node.id,
-          name: node.name!,
-          lat: node.lat,
-          lon: node.lon,
-        }))
-    : [];
+            if (entries.length === 0) {
+              return (
+                <div className="text-sm text-muted-foreground p-3">No streets or nodes match "{closureQuery}"</div>
+              );
+            }
 
-  const handleFindRoute = async () => {
-    if (!startLocation || !endLocation) {
-      setError('Please select both start and end locations');
-      toast({
-        title: 'Validation Error',
-        description: 'Please select both start and end locations',
-        variant: 'destructive',
-      });
-      return;
-    }
+            return entries.map(([name, nodes]) => (
+              <div key={name} className="mb-2 border-b border-border/20 pb-2">
+                <div className="flex items-center justify-between">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={closedStreets.includes(name)}
+                      onChange={() => toggleStreetClosed(name, nodes.map(n => n.id))}
+                    />
+                    <span className="font-medium">{name}</span>
+                    <span className="text-xs text-muted-foreground ml-2">({nodes.length})</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button className="text-xs text-primary underline" onClick={() => toggleExpandStreet(name)}>
+                      {expandedStreets[name] ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </div>
+                {expandedStreets[name] && (
+                  <div className="mt-2 pl-6 space-y-1 text-sm text-muted-foreground">
+                    {nodes.map(n => (
+                      <label key={n.id} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={disabledNodes.includes(n.id)}
+                          onChange={() => toggleDisabledNode(n.id)}
+                        />
+                        <span>{n.id} — {n.lat.toFixed(5)}, {n.lon.toFixed(5)}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ));
+          })()}
+        </div>
+      </div>
 
-    if (startLocation.id === endLocation.id) {
-      setError('Start and end locations cannot be the same');
-      toast({
-        title: 'Validation Error',
-        description: 'Start and end locations cannot be the same',
-        variant: 'destructive',
-      });
-      return;
-    }
+      {error && (
+        <Alert variant="destructive" className="animate-scale-in border-destructive/50 bg-destructive/10">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription className="font-medium">{error}</AlertDescription>
+        </Alert>
+      )}
 
-    if (!graphData) {
-      setError('Graph data not loaded');
-      return;
-    }
+      <RouteSummary routeResult={routeResult} />
+    </>
+  );
 
-    try {
-      setIsLoading(true);
-      setError(null);
-
-      // Run route calculation instantly (no artificial delay)
-      const result = aStar(startLocation.id, endLocation.id, graphData);
-
-      if (!result) {
-        throw new Error('No path found between selected locations');
-      }
-
-      const coordinates: [number, number][] = result.path.map(nodeId => {
-        const node = graphData.nodes[nodeId];
-        return [node.lat, node.lon];
-      });
-
-  // Use a more realistic average speed for KL city roads
-  const averageSpeedKmh = 35; // realistic city driving speed
-  const estimatedTimeHours = result.distance / averageSpeedKmh;
-  const estimatedTimeMinutes = estimatedTimeHours * 60;
-
-      const routeData: RouteResult = {
-        path: result.path,
-        distance: result.distance,
-        coordinates,
-        estimatedTime: estimatedTimeMinutes,
-      };
-
-      setRouteResult(routeData);
-      toast({
-        title: '✓ Route Calculated',
-        description: `Optimal path found: ${result.distance.toFixed(2)} km in ${estimatedTimeMinutes.toFixed(0)} min`,
-      });
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to calculate route';
-      setError(errorMessage);
-      toast({
-        title: 'Calculation Error',
-        description: errorMessage,
-        variant: 'destructive',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   if (!graphData) {
     return (
@@ -284,45 +236,47 @@ const Index = () => {
     );
   }
 
+
   return (
-    <div className="min-h-screen bg-background">
+    // Lock viewport height and hide body scrollbar; inner panels handle scrolling
+    <div className="h-screen overflow-hidden bg-background">
       <Header />
-      
       <main className="container mx-auto px-4 py-6 lg:py-8">
-        <div className="grid lg:grid-cols-[420px,1fr] gap-6 lg:gap-8" style={{ height: 'calc(100vh - 180px)' }}>
+  <div className="grid lg:grid-cols-[420px,1fr] gap-6 lg:gap-8" style={{ height: 'calc(100vh - 180px)', gridTemplateColumns: leftColWidth ? `${leftColWidth}px 1fr` : undefined }}>
           {/* Left Panel - Controls and Summary */}
-          <div className="space-y-6 overflow-y-auto pr-2 animate-slide-up" style={{ maxHeight: 'calc(100vh - 180px)' }}>
-            <div className="gradient-card border border-border/50 rounded-2xl p-6 card-shadow">
-              <div className="flex gap-3 items-center mb-4">
-                <Button size="sm" variant={graphSource === 'osm-highways' ? 'secondary' : 'outline'} onClick={loadOsmHighways}>
-                  Load KL Highways
-                </Button>
-                <div className="text-sm text-muted-foreground ml-auto">Graph: {graphSource.toUpperCase()}</div>
-              </div>
-              <InputControl
-                locations={locationOptions}
-                startLocation={startLocation}
-                endLocation={endLocation}
-                onStartSelect={setStartLocation}
-                onEndSelect={setEndLocation}
-                onFindRoute={handleFindRoute}
-                isLoading={isLoading}
-              />
+          {/* Left panel: hide on small screens when closed */}
+          <div
+            className={`${leftOpen ? 'block' : 'hidden'} lg:block overflow-y-auto hide-scrollbar animate-slide-up`}
+            style={{
+              maxHeight: 'calc(100vh - 160px)',
+              // make the left column width explicit and animatable on small screens
+              width: leftColWidth ? `${leftColWidth}px` : undefined,
+              transition: 'width 220ms ease',
+            }}
+          >
+            {/* centralize spacing control here so cards have consistent gaps */}
+            <div className={leftColWidth && leftColWidth <= 240 ? 'px-3 text-sm space-y-4' : 'px-6 space-y-6'}>
+              {controls}
             </div>
-
-            {error && (
-              <Alert variant="destructive" className="animate-scale-in border-destructive/50 bg-destructive/10">
-                <AlertCircle className="h-4 w-4" />
-                <AlertDescription className="font-medium">{error}</AlertDescription>
-              </Alert>
-            )}
-
-            <RouteSummary routeResult={routeResult} />
           </div>
 
           {/* Right Panel - Map */}
-          <div className="h-full min-h-[500px] animate-slide-up" style={{ animationDelay: '0.1s' }}>
-            <MapDisplay routeResult={routeResult} />
+          <div className="h-full min-h-[300px] animate-slide-up" style={{ animationDelay: '0.1s' }}>
+            {/* On small screens make the map height match the left panel so both align visually */}
+            <div className="w-full h-full" style={{ height: leftColWidth ? 'calc(100vh - 160px)' : undefined }}>
+              <MapDisplay routeResult={routeResult} resizeTrigger={leftToggleCount} />
+            </div>
+
+            {/* Mobile toggle floating button to open left panel (existing left panel toggle) */}
+            <button
+              onClick={() => { setLeftOpen(v => !v); setLeftToggleCount(c => c + 1); }}
+              className={`lg:hidden fixed z-40 bottom-6 left-4 bg-card/90 border border-border/70 rounded-full p-3 shadow-lg`}
+              aria-label="Toggle sidebar"
+            >
+              {leftOpen ? '←' : '≡'}
+            </button>
+
+            {/* No mobile bottom-sheet in this layout; controls live in the left column on small screens */}
           </div>
         </div>
       </main>
