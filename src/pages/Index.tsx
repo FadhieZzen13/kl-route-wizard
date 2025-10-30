@@ -237,8 +237,10 @@ const Index = () => {
         return [node.lat, node.lon];
       });
 
-      const estimatedTimeHours = result.distance / 60;
-      const estimatedTimeMinutes = estimatedTimeHours * 60;
+  // Use a more realistic average speed for KL city roads
+  const averageSpeedKmh = 35; // realistic city driving speed
+  const estimatedTimeHours = result.distance / averageSpeedKmh;
+  const estimatedTimeMinutes = estimatedTimeHours * 60;
 
       const routeData: RouteResult = {
         path: result.path,

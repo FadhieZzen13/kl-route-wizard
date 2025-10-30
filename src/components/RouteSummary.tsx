@@ -74,7 +74,7 @@ export const RouteSummary = ({ routeResult }: RouteSummaryProps) => {
           <div className="pt-3 mt-3 border-t border-border/50">
             <div className="flex items-center gap-2 text-xs text-muted-foreground">
               <TrendingUp className="w-3.5 h-3.5" />
-              <span>A* Algorithm • {routeResult.path.length} waypoints • 60 km/h avg</span>
+              <span>A* Algorithm • {routeResult.path.length} waypoints • 35 km/h avg</span>
             </div>
           </div>
         </div>
