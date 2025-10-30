@@ -109,7 +109,7 @@ export function useGraphLoader() {
   const loadOsmHighways = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/src/data/kl_highways.geojson');
+      const res = await fetch('/data/kl_highways.geojson');
       if (!res.ok) throw new Error(`Failed to fetch KL highways geojson: ${res.status}`);
       const geo = await res.json();
       const converted = convertGeoJSONToRoadGraph(geo);
@@ -125,7 +125,7 @@ export function useGraphLoader() {
   const loadOsmSample = async () => {
     setIsLoading(true);
     try {
-      const res = await fetch('/src/data/sample_osm_excerpt.geojson');
+      const res = await fetch('/data/sample_osm_excerpt.geojson');
       if (!res.ok) throw new Error(`Failed to fetch sample geojson: ${res.status}`);
       const sampleGeo = await res.json();
       const converted = convertGeoJSONToRoadGraph(sampleGeo);

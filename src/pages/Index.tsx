@@ -1,5 +1,9 @@
-import { useState, useEffect } from 'react';
-import { MapDisplay } from '@/components/MapDisplay';
+import React, { useState, useEffect, Suspense } from 'react';
+// MapDisplay is a named export; wrap the dynamic import to provide a default export for React.lazy
+// Provide an explicit component type so TypeScript recognizes the component props.
+const MapDisplay = React.lazy<React.ComponentType<{ routeResult: import('@/lib/types').RouteResult | null; resizeTrigger?: number }>>(
+  () => import('@/components/MapDisplay').then(mod => ({ default: (mod as any).MapDisplay }))
+);
 import { InputControl } from '@/components/InputControl';
 import { RouteSummary } from '@/components/RouteSummary';
 import { Header } from '@/components/Header';
@@ -292,7 +296,9 @@ const Index = () => {
           <div className="h-full min-h-[300px] animate-slide-up" style={{ animationDelay: '0.1s' }}>
             {/* On small screens make the map height match the left panel so both align visually */}
             <div className="w-full h-full" style={{ height: leftColWidth ? 'calc(100vh - 160px)' : undefined }}>
-              <MapDisplay routeResult={routeResult} resizeTrigger={leftToggleCount} />
+              <Suspense fallback={<div className="w-full h-full flex items-center justify-center">Loading map…</div>}>
+                <MapDisplay routeResult={routeResult} resizeTrigger={leftToggleCount} />
+              </Suspense>
             </div>
 
             {/* Mobile toggle floating button to open left panel (existing left panel toggle) */}
