@@ -15,12 +15,19 @@ interface MapDisplayProps {
   routeResult: RouteResult | null;
   // simple numeric trigger to force map invalidateSize when layout changes (e.g., left panel hide/show)
   resizeTrigger?: number;
+  // optional callbacks/markers for interactive selection on the map
+  onMapClick?: (lat: number, lon: number) => void;
+  startPoint?: { lat: number; lon: number } | null;
+  endPoint?: { lat: number; lon: number } | null;
 }
 
-export const MapDisplay = ({ routeResult, resizeTrigger }: MapDisplayProps) => {
+export const MapDisplay = ({ routeResult, resizeTrigger, onMapClick, startPoint, endPoint }: MapDisplayProps) => {
   const mapRef = useRef<L.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const clickHandlerRef = useRef<any>(null);
+  const startMarkerRef = useRef<L.Marker | null>(null);
+  const endMarkerRef = useRef<L.Marker | null>(null);
 
   // Initialize map
   useEffect(() => {
@@ -40,8 +47,8 @@ export const MapDisplay = ({ routeResult, resizeTrigger }: MapDisplayProps) => {
       maxZoom: 19,
     }).addTo(map);
 
-    // Add custom zoom control
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
+  // Add custom zoom control. Use top-right position to avoid overlap with mobile bottom-sheet.
+  L.control.zoom({ position: 'topright' }).addTo(map);
 
     mapRef.current = map;
     routeLayerRef.current = L.layerGroup().addTo(map);
@@ -53,6 +60,27 @@ export const MapDisplay = ({ routeResult, resizeTrigger }: MapDisplayProps) => {
       }
     };
   }, []);
+
+  // Map click handler: forward to parent
+  useEffect(() => {
+    if (!mapRef.current) return;
+    // remove previous
+    if (clickHandlerRef.current) {
+      mapRef.current.off('click', clickHandlerRef.current);
+      clickHandlerRef.current = null;
+    }
+    if (onMapClick) {
+      const h = (e: L.LeafletMouseEvent) => onMapClick(e.latlng.lat, e.latlng.lng);
+      clickHandlerRef.current = h;
+      mapRef.current.on('click', h);
+    }
+    return () => {
+      if (mapRef.current && clickHandlerRef.current) {
+        mapRef.current.off('click', clickHandlerRef.current);
+        clickHandlerRef.current = null;
+      }
+    };
+  }, [onMapClick]);
 
   // Update route when routeResult changes
   useEffect(() => {
@@ -177,6 +205,48 @@ export const MapDisplay = ({ routeResult, resizeTrigger }: MapDisplayProps) => {
       mapRef.current.fitBounds(bounds, { padding: [80, 80], maxZoom: 14 });
     }
   }, [routeResult]);
+
+  // Render start/end pin markers when props change
+  useEffect(() => {
+    if (!mapRef.current || !routeLayerRef.current) return;
+
+    // Start marker
+    if (startPoint) {
+      if (startMarkerRef.current) startMarkerRef.current.remove();
+      const sm = L.circleMarker([startPoint.lat, startPoint.lon], {
+        radius: 8,
+        fillColor: '#f43f5e',
+        color: '#111827',
+        weight: 2,
+        fillOpacity: 0.9,
+      }).addTo(routeLayerRef.current as any);
+      startMarkerRef.current = (sm as unknown) as L.Marker;
+    } else if (startMarkerRef.current) {
+      startMarkerRef.current.remove();
+      startMarkerRef.current = null;
+    }
+
+    // End marker
+    if (endPoint) {
+      if (endMarkerRef.current) endMarkerRef.current.remove();
+      const em = L.circleMarker([endPoint.lat, endPoint.lon], {
+        radius: 8,
+        fillColor: '#16a34a',
+        color: '#0f172a',
+        weight: 2,
+        fillOpacity: 0.9,
+      }).addTo(routeLayerRef.current as any);
+      endMarkerRef.current = (em as unknown) as L.Marker;
+    } else if (endMarkerRef.current) {
+      endMarkerRef.current.remove();
+      endMarkerRef.current = null;
+    }
+
+    return () => {
+      if (startMarkerRef.current) { startMarkerRef.current.remove(); startMarkerRef.current = null; }
+      if (endMarkerRef.current) { endMarkerRef.current.remove(); endMarkerRef.current = null; }
+    };
+  }, [startPoint, endPoint]);
 
   // When layout changes on parent (left panel toggle), force Leaflet to recalculate size
   useEffect(() => {

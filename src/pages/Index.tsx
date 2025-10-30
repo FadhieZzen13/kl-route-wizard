@@ -19,6 +19,9 @@ import { useRouteFinder } from '@/hooks/useRouteFinder';
 
 
 const Index = () => {
+  // Show map on mobile only after button pressed; always true on desktop
+  // Show map on mobile only after button pressed; always true on desktop
+  const [showMapMobile, setShowMapMobile] = useState(false);
   const { toast } = useToast();
   const [startLocation, setStartLocation] = useState<LocationOption | null>(null);
   const [endLocation, setEndLocation] = useState<LocationOption | null>(null);
@@ -88,7 +91,8 @@ const Index = () => {
   useEffect(() => {
     try {
       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-        setLeftOpen(true);
+        // On small screens start with the left panel closed so the map gets full width.
+        setLeftOpen(false);
       }
     } catch (e) {
       // ignore in non-browser environments
@@ -134,6 +138,9 @@ const Index = () => {
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+
+  // helper to detect mobile layout (leftColWidth != null indicates a small/medium viewport)
+  const isMobileView = leftColWidth !== null;
 
   // Controls content (shared between desktop left panel and mobile bottom sheet)
   const controls = (
@@ -273,45 +280,116 @@ const Index = () => {
     // Lock viewport height and hide body scrollbar; inner panels handle scrolling
     <div className="h-screen overflow-hidden bg-background">
       <Header />
-      <main className="container mx-auto px-4 py-6 lg:py-8">
-  <div className="grid lg:grid-cols-[420px,1fr] gap-6 lg:gap-8" style={{ height: 'calc(100vh - 180px)', gridTemplateColumns: leftColWidth ? `${leftColWidth}px 1fr` : undefined }}>
+      <main className="w-full max-w-none px-2 sm:px-4 py-4 sm:py-6 lg:py-8">
+        <div
+          className="flex flex-col lg:grid lg:grid-cols-[420px,1fr] gap-4 sm:gap-6 lg:gap-8"
+          style={{
+            height: 'calc(100vh - 180px)',
+            gridTemplateColumns: leftColWidth ? `${leftColWidth}px 1fr` : undefined,
+          }}
+        >
           {/* Left Panel - Controls and Summary */}
-          {/* Left panel: hide on small screens when closed */}
-          <div
-            className={`${leftOpen ? 'block' : 'hidden'} lg:block overflow-y-auto hide-scrollbar animate-slide-up`}
-            style={{
-              maxHeight: 'calc(100vh - 160px)',
-              // make the left column width explicit and animatable on small screens
-              width: leftColWidth ? `${leftColWidth}px` : undefined,
-              transition: 'width 220ms ease',
-            }}
-          >
-            {/* centralize spacing control here so cards have consistent gaps */}
-            <div className={leftColWidth && leftColWidth <= 240 ? 'px-3 text-sm space-y-4' : 'px-6 space-y-6'}>
-              {controls}
+          {/* Desktop: left column; Mobile: overlay bottom-sheet when opened */}
+          {isMobileView ? (
+            <React.Fragment>
+              {/* Backdrop */}
+              <div
+                className={`${leftOpen ? 'fixed' : 'hidden'} inset-0 bg-black/40 z-40 transition-opacity`}
+                onClick={() => { setLeftOpen(false); setLeftToggleCount(c => c + 1); }}
+              />
+
+              {/* Bottom sheet */}
+              <div className={`fixed left-0 right-0 bottom-0 z-50 pointer-events-none`}>
+                <div className={`mx-auto max-w-full pointer-events-auto transform ${leftOpen ? 'translate-y-0' : 'translate-y-full'} transition-transform duration-300 ease-in-out`}>
+                  <div className="rounded-t-2xl bg-card/95 backdrop-blur-md p-4 shadow-2xl max-h-[80vh] overflow-auto">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="text-lg font-medium">Plan Your Route</div>
+                      <button
+                        aria-label="Close controls"
+                        onClick={() => { setLeftOpen(false); setLeftToggleCount(c => c + 1); }}
+                        className="rounded-full p-2 bg-card/80 hover:bg-card"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                    <div>{controls}</div>
+                  </div>
+                </div>
+              </div>
+            </React.Fragment>
+          ) : (
+            <div
+              className={`w-full max-w-md mx-auto ${leftOpen ? 'block' : 'hidden'} lg:block overflow-y-auto hide-scrollbar animate-slide-up`}
+              style={{
+                maxHeight: 'calc(100vh - 160px)',
+                width: isMobileView ? '100%' : leftColWidth ? `${leftColWidth}px` : undefined,
+                transition: 'width 220ms ease',
+              }}
+            >
+              <div className="px-2 sm:px-4 space-y-4 sm:space-y-6">
+                {controls}
+              </div>
+            </div>
+          )}
+
+          {/* Right Panel - Map */}
+          <div className="h-full min-h-[300px] animate-slide-up flex-1 flex flex-col items-center justify-start" style={{ animationDelay: '0.1s' }}>
+            <div className="w-full h-full flex flex-col items-center justify-start" style={{ height: leftColWidth ? 'calc(100vh - 160px)' : undefined }}>
+              {isMobileView ? (
+                showMapMobile ? (
+                  <div className="w-full h-[320px] sm:h-[400px] rounded-2xl overflow-hidden border border-border/50 card-shadow mb-4">
+                    <Suspense fallback={<div className="w-full h-full flex items-center justify-center">Loading map…</div>}>
+                      <MapDisplay routeResult={routeResult} resizeTrigger={leftToggleCount} />
+                    </Suspense>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setShowMapMobile(true)}
+                    className="mb-4 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 text-white font-bold shadow-lg w-full max-w-md"
+                  >
+                    Show Map
+                  </button>
+                )
+              ) : (
+                <div className="w-full h-[400px] rounded-2xl overflow-hidden border border-border/50 card-shadow mb-4">
+                  <Suspense fallback={<div className="w-full h-full flex items-center justify-center">Loading map…</div>}>
+                    <MapDisplay routeResult={routeResult} resizeTrigger={leftToggleCount} />
+                  </Suspense>
+                </div>
+              )}
+              <div className="w-full max-w-md mx-auto">
+                <div className="gradient-card border border-border/50 rounded-2xl p-4 card-shadow">
+                  <h4 className="text-sm font-medium mb-2">Simulate Road Closures</h4>
+                  <p className="text-xs text-muted-foreground mb-2">Close whole streets or individual nodes. A* will avoid disabled nodes.</p>
+                  {/* ...existing closures UI... */}
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* Right Panel - Map */}
-          <div className="h-full min-h-[300px] animate-slide-up" style={{ animationDelay: '0.1s' }}>
-            {/* On small screens make the map height match the left panel so both align visually */}
-            <div className="w-full h-full" style={{ height: leftColWidth ? 'calc(100vh - 160px)' : undefined }}>
-              <Suspense fallback={<div className="w-full h-full flex items-center justify-center">Loading map…</div>}>
-                <MapDisplay routeResult={routeResult} resizeTrigger={leftToggleCount} />
-              </Suspense>
-            </div>
-
-            {/* Mobile toggle floating button to open left panel (existing left panel toggle) */}
+          {/* Mobile floating buttons (toggle + quick find) */}
+          <div className="lg:hidden">
             <button
               onClick={() => { setLeftOpen(v => !v); setLeftToggleCount(c => c + 1); }}
-              className={`lg:hidden fixed z-40 bottom-6 left-4 bg-card/90 border border-border/70 rounded-full p-3 shadow-lg`}
+              className="fixed z-40 bottom-6 left-4 bg-card/90 border border-border/70 rounded-full p-3 shadow-lg"
               aria-label="Toggle sidebar"
             >
               {leftOpen ? '←' : '≡'}
             </button>
 
-            {/* No mobile bottom-sheet in this layout; controls live in the left column on small screens */}
+            {/* Quick Find FAB - shows when both start and end selected */}
+            {(startLocation && endLocation) && (
+              <button
+                onClick={() => findRoute(startLocation, endLocation, { disabledNodes: new Set(disabledNodes) })}
+                className="fixed z-40 bottom-6 right-4 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-full p-3 shadow-lg flex items-center gap-2"
+                aria-label="Find optimal route"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 3L11 13" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M21 3v7h-7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              </button>
+            )}
           </div>
+
+          {/* No mobile bottom-sheet in this layout; controls live in the left column on small screens */}
         </div>
       </main>
     </div>
