@@ -94,5 +94,79 @@ export function useRouteFinder(graphData: RoadGraph | null) {
     }
   };
 
-  return { routeResult, error, isLoading, findRoute };
+  const loadRouteFromPath = (path: string[]) => {
+    if (!graphData) {
+      setError('Graph data not loaded');
+      return;
+    }
+    if (!path || path.length === 0) {
+      setError('Invalid route');
+      return;
+    }
+
+    // build detailed coordinates and total distance
+    const detailedCoords: [number, number][] = [];
+    let totalDistance = 0;
+
+    const haversine = (a: [number, number], b: [number, number]) => {
+      const toRad = (d: number) => (d * Math.PI) / 180;
+      const R = 6371; // km
+      const dLat = toRad(b[0] - a[0]);
+      const dLon = toRad(b[1] - a[1]);
+      const lat1 = toRad(a[0]);
+      const lat2 = toRad(b[0]);
+      const sinDLat = Math.sin(dLat / 2);
+      const sinDLon = Math.sin(dLon / 2);
+      const aa = sinDLat * sinDLat + Math.cos(lat1) * Math.cos(lat2) * sinDLon * sinDLon;
+      const c = 2 * Math.atan2(Math.sqrt(aa), Math.sqrt(1 - aa));
+      return R * c;
+    };
+
+    for (let i = 0; i < path.length - 1; i++) {
+      const from = path[i];
+      const to = path[i + 1];
+      const edge = graphData.edges[from]?.find(e => e.target === to);
+      if (edge && edge.geometry && edge.geometry.length > 0) {
+        for (const pt of edge.geometry) {
+          const last = detailedCoords[detailedCoords.length - 1];
+          if (!last || last[0] !== pt[0] || last[1] !== pt[1]) {
+            detailedCoords.push(pt as [number, number]);
+          }
+        }
+        if (edge.distance) totalDistance += edge.distance;
+      } else {
+        const n1 = graphData.nodes[from];
+        const n2 = graphData.nodes[to];
+        if (n1) {
+          const last = detailedCoords[detailedCoords.length - 1];
+          if (!last || last[0] !== n1.lat || last[1] !== n1.lon) detailedCoords.push([n1.lat, n1.lon]);
+        }
+        if (n2) {
+          if (detailedCoords.length === 0 || detailedCoords[detailedCoords.length - 1][0] !== n2.lat || detailedCoords[detailedCoords.length - 1][1] !== n2.lon) {
+            detailedCoords.push([n2.lat, n2.lon]);
+          }
+          if (n1) totalDistance += haversine([n1.lat, n1.lon], [n2.lat, n2.lon]);
+        }
+      }
+    }
+
+    const finalCoordinates = detailedCoords.length > 0 ? detailedCoords : path.map(id => {
+      const n = graphData.nodes[id];
+      return n ? [n.lat, n.lon] as [number, number] : [0,0] as [number, number];
+    });
+
+    const averageSpeedKmh = 35;
+    const estimatedTimeHours = totalDistance / averageSpeedKmh;
+    const estimatedTimeMinutes = estimatedTimeHours * 60;
+
+    setRouteResult({
+      path,
+      distance: totalDistance,
+      coordinates: finalCoordinates,
+      estimatedTime: estimatedTimeMinutes,
+      segments: [],
+    });
+  };
+
+  return { routeResult, error, isLoading, findRoute, loadRouteFromPath };
 }

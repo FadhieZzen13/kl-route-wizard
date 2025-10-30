@@ -34,6 +34,7 @@ const Index = () => {
     error: routeError,
     isLoading: routeLoading,
     findRoute,
+    loadRouteFromPath,
   } = useRouteFinder(graphData);
 
   // Mobile: control visibility of left panel to give map full width on small screens
@@ -90,6 +91,25 @@ const Index = () => {
     }
   }, []);
 
+  // Parse route from URL query param ?route=... and restore it if present
+  useEffect(() => {
+    try {
+      if (!graphData || !loadRouteFromPath) return;
+      const params = new URLSearchParams(window.location.search);
+      const encoded = params.get('route');
+      if (!encoded) return;
+      // Lazy import decode to keep module graph simple
+      import('@/lib/share').then(mod => {
+        const path = mod.decodeRoutePath(encoded);
+        if (path && path.length > 0) {
+          loadRouteFromPath(path);
+        }
+      }).catch(() => {});
+    } catch (e) {
+      // ignore
+    }
+  }, [graphData, loadRouteFromPath]);
+
   // Responsive left-column width: use 240px on very small screens (<=380px), 300px default on mobile, and let lg breakpoint use CSS-defined 420px
   const [leftColWidth, setLeftColWidth] = useState<number | null>(() => {
     if (typeof window !== 'undefined') {
@@ -115,21 +135,29 @@ const Index = () => {
   const controls = (
     <>
       <div className="gradient-card border border-border/50 rounded-2xl p-6 card-shadow">
-        <div className="flex gap-3 items-center mb-4">
-          <Button size="sm" variant={graphSource === 'osm-highways' ? 'secondary' : 'outline'} onClick={loadOsmHighways}>
-            Load KL Highways
-          </Button>
-          <div className="text-sm text-muted-foreground ml-auto">Graph: {graphSource.toUpperCase()}</div>
+        {/* Header: aligned Load button and Graph label */}
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-3">
+            <Button size="sm" variant={graphSource === 'osm-highways' ? 'secondary' : 'outline'} onClick={loadOsmHighways} className="flex-shrink-0">
+              Load KL Highways
+            </Button>
+            <div className="text-sm text-muted-foreground hidden sm:block">&nbsp;</div>
+          </div>
+
+          {/* Graph label removed on user request to simplify mobile layout */}
         </div>
-        <InputControl
-          locations={locationOptions}
-          startLocation={startLocation}
-          endLocation={endLocation}
-          onStartSelect={setStartLocation}
-          onEndSelect={setEndLocation}
-          onFindRoute={() => findRoute(startLocation, endLocation, { disabledNodes: new Set(disabledNodes) })}
-          isLoading={isLoading}
-        />
+
+        <div className="pt-1">
+          <InputControl
+            locations={locationOptions}
+            startLocation={startLocation}
+            endLocation={endLocation}
+            onStartSelect={setStartLocation}
+            onEndSelect={setEndLocation}
+            onFindRoute={() => findRoute(startLocation, endLocation, { disabledNodes: new Set(disabledNodes) })}
+            isLoading={isLoading}
+          />
+        </div>
       </div>
 
       <div className="gradient-card border border-border/50 rounded-2xl p-4 card-shadow">

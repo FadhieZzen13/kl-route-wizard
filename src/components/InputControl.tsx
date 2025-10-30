@@ -76,14 +76,14 @@ export const InputControl = ({
                 aria-expanded={startOpen}
                 className="w-full justify-between h-auto py-4 px-4 bg-secondary/50 border-border/50 hover:bg-secondary hover:border-primary/50 transition-all duration-300"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-start-marker/10 flex items-center justify-center">
-                    <MapPin className="w-4 h-4 text-start-marker" />
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-start-marker/10 flex items-center justify-center flex-shrink-0">
+                      <MapPin className="w-4 h-4 text-start-marker" />
+                    </div>
+                    <span className={(startLocation ? "text-foreground font-medium" : "text-muted-foreground") + " truncate"}>
+                      {startLocation ? startLocation.name : "Choose starting point"}
+                    </span>
                   </div>
-                  <span className={startLocation ? "text-foreground font-medium" : "text-muted-foreground"}>
-                    {startLocation ? startLocation.name : "Choose starting point"}
-                  </span>
-                </div>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-card border-border" align="start">
@@ -134,14 +134,14 @@ export const InputControl = ({
                 aria-expanded={endOpen}
                 className="w-full justify-between h-auto py-4 px-4 bg-secondary/50 border-border/50 hover:bg-secondary hover:border-accent/50 transition-all duration-300"
               >
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-end-marker/10 flex items-center justify-center">
-                    <MapPin className="w-4 h-4 text-end-marker" />
+                <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-end-marker/10 flex items-center justify-center flex-shrink-0">
+                      <MapPin className="w-4 h-4 text-end-marker" />
+                    </div>
+                    <span className={(endLocation ? "text-foreground font-medium" : "text-muted-foreground") + " truncate"}>
+                      {endLocation ? endLocation.name : "Choose destination"}
+                    </span>
                   </div>
-                  <span className={endLocation ? "text-foreground font-medium" : "text-muted-foreground"}>
-                    {endLocation ? endLocation.name : "Choose destination"}
-                  </span>
-                </div>
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-card border-border" align="start">

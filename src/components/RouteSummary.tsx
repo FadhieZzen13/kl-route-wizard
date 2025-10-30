@@ -2,12 +2,15 @@ import { Card } from "@/components/ui/card";
 import { RouteResult } from "@/lib/types";
 import { Route, Clock, Navigation, TrendingUp } from "lucide-react";
 import { Button } from '@/components/ui/button';
+import { useToast } from '@/hooks/use-toast';
+import { encodeRoutePath } from '@/lib/share';
 
 interface RouteSummaryProps {
   routeResult: RouteResult | null;
 }
 
 export const RouteSummary = ({ routeResult }: RouteSummaryProps) => {
+  const { toast } = useToast();
   if (!routeResult) {
     return (
       <Card className="p-8 bg-card border-border card-shadow animate-slide-up">
@@ -166,8 +169,57 @@ export const RouteSummary = ({ routeResult }: RouteSummaryProps) => {
               })()}
 
               <div className="mt-3 flex gap-2">
-                <Button size="sm" variant="outline">Export PDF</Button>
-                <Button size="sm">Copy Link</Button>
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    const encoded = encodeRoutePath(routeResult.path);
+                    const url = `${window.location.origin}${window.location.pathname}?route=${encoded}`;
+
+                    const copyFallback = (text: string) => {
+                      return new Promise<boolean>((resolve) => {
+                        try {
+                          const ta = document.createElement('textarea');
+                          ta.value = text;
+                          // prevent scrolling to bottom
+                          ta.style.position = 'fixed';
+                          ta.style.left = '-9999px';
+                          document.body.appendChild(ta);
+                          ta.select();
+                          const ok = document.execCommand('copy');
+                          document.body.removeChild(ta);
+                          resolve(!!ok);
+                        } catch (err) {
+                          resolve(false);
+                        }
+                      });
+                    };
+
+                    try {
+                      let ok = false;
+                      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                        try {
+                          await navigator.clipboard.writeText(url);
+                          ok = true;
+                        } catch (e) {
+                          // fall through to fallback
+                          ok = await copyFallback(url);
+                        }
+                      } else {
+                        ok = await copyFallback(url);
+                      }
+
+                      if (ok) {
+                        toast({ title: 'Link copied', description: 'Route link copied to clipboard' });
+                      } else {
+                        toast({ title: 'Copy failed', description: 'Could not copy link to clipboard' });
+                      }
+                    } catch (err) {
+                      toast({ title: 'Copy failed', description: 'Could not copy link to clipboard' });
+                    }
+                  }}
+                >
+                  Copy Link
+                </Button>
               </div>
             </div>
           )}
