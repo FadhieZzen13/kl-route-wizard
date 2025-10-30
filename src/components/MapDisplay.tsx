@@ -263,7 +263,6 @@ export const MapDisplay = ({ routeResult, resizeTrigger, onMapClick, startPoint,
       <div 
         ref={mapContainerRef} 
         className="w-full h-full rounded-2xl overflow-hidden border border-border/50 card-shadow"
-        style={{ minHeight: '500px' }}
       />
       {!routeResult && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
