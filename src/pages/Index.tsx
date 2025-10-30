@@ -171,80 +171,82 @@ const Index = () => {
         </div>
       </div>
 
-      <div className="gradient-card border border-border/50 rounded-2xl p-4 card-shadow">
-        <h4 className="text-sm font-medium mb-2">Simulate Road Closures</h4>
-        <p className="text-xs text-muted-foreground mb-2">Close whole streets or individual nodes. A* will avoid disabled nodes.</p>
-        <div className="mb-3">
-          <input
-            aria-label="Search closures"
-            placeholder="Search street or node id..."
-            value={closureQuery}
-            onChange={(e) => setClosureQuery(e.target.value)}
-            className="w-full px-3 py-2 rounded-md border border-border/20 bg-background text-sm placeholder:text-muted-foreground focus:outline-none"
-          />
-        </div>
+      {isMobileView && (
+        <div className="gradient-card border border-border/50 rounded-2xl p-4 card-shadow">
+          <h4 className="text-sm font-medium mb-2">Simulate Road Closures</h4>
+          <p className="text-xs text-muted-foreground mb-2">Close whole streets or individual nodes. A* will avoid disabled nodes.</p>
+          <div className="mb-3">
+            <input
+              aria-label="Search closures"
+              placeholder="Search street or node id..."
+              value={closureQuery}
+              onChange={(e) => setClosureQuery(e.target.value)}
+              className="w-full px-3 py-2 rounded-md border border-border/20 bg-background text-sm placeholder:text-muted-foreground focus:outline-none"
+            />
+          </div>
 
-        <div className="max-h-64 overflow-y-auto hide-scrollbar">
-          {/* Group locationOptions by name */}
-          {(() => {
-            const groups: Record<string, { id: string; lat: number; lon: number }[]> = {};
-            for (const loc of locationOptions) {
-              const key = loc.name || 'Unnamed';
-              groups[key] = groups[key] || [];
-              groups[key].push({ id: loc.id, lat: loc.lat, lon: loc.lon });
-            }
-            const q = (closureQuery || '').trim().toLowerCase();
-            let entries = Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
-            if (q) {
-              entries = entries.filter(([name, nodes]) => {
-                if (name.toLowerCase().includes(q)) return true;
-                return nodes.some(n => n.id.toLowerCase().includes(q) || `${n.lat},${n.lon}`.toLowerCase().includes(q));
-              });
-            }
+          <div className="max-h-64 overflow-y-auto hide-scrollbar">
+            {/* Group locationOptions by name */}
+            {(() => {
+              const groups: Record<string, { id: string; lat: number; lon: number }[]> = {};
+              for (const loc of locationOptions) {
+                const key = loc.name || 'Unnamed';
+                groups[key] = groups[key] || [];
+                groups[key].push({ id: loc.id, lat: loc.lat, lon: loc.lon });
+              }
+              const q = (closureQuery || '').trim().toLowerCase();
+              let entries = Object.entries(groups).sort((a, b) => a[0].localeCompare(b[0]));
+              if (q) {
+                entries = entries.filter(([name, nodes]) => {
+                  if (name.toLowerCase().includes(q)) return true;
+                  return nodes.some(n => n.id.toLowerCase().includes(q) || `${n.lat},${n.lon}`.toLowerCase().includes(q));
+                });
+              }
 
-            if (entries.length === 0) {
-              return (
-                <div className="text-sm text-muted-foreground p-3">No streets or nodes match "{closureQuery}"</div>
-              );
-            }
+              if (entries.length === 0) {
+                return (
+                  <div className="text-sm text-muted-foreground p-3">No streets or nodes match "{closureQuery}"</div>
+                );
+              }
 
-            return entries.map(([name, nodes]) => (
-              <div key={name} className="mb-2 border-b border-border/20 pb-2">
-                <div className="flex items-center justify-between">
-                  <label className="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      checked={closedStreets.includes(name)}
-                      onChange={() => toggleStreetClosed(name, nodes.map(n => n.id))}
-                    />
-                    <span className="font-medium">{name}</span>
-                    <span className="text-xs text-muted-foreground ml-2">({nodes.length})</span>
-                  </label>
-                  <div className="flex items-center gap-2">
-                    <button className="text-xs text-primary underline" onClick={() => toggleExpandStreet(name)}>
-                      {expandedStreets[name] ? 'Hide' : 'Show'}
-                    </button>
+              return entries.map(([name, nodes]) => (
+                <div key={name} className="mb-2 border-b border-border/20 pb-2">
+                  <div className="flex items-center justify-between">
+                    <label className="flex items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={closedStreets.includes(name)}
+                        onChange={() => toggleStreetClosed(name, nodes.map(n => n.id))}
+                      />
+                      <span className="font-medium">{name}</span>
+                      <span className="text-xs text-muted-foreground ml-2">({nodes.length})</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <button className="text-xs text-primary underline" onClick={() => toggleExpandStreet(name)}>
+                        {expandedStreets[name] ? 'Hide' : 'Show'}
+                      </button>
+                    </div>
                   </div>
+                  {expandedStreets[name] && (
+                    <div className="mt-2 pl-6 space-y-1 text-sm text-muted-foreground">
+                      {nodes.map(n => (
+                        <label key={n.id} className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={disabledNodes.includes(n.id)}
+                            onChange={() => toggleDisabledNode(n.id)}
+                          />
+                          <span>{n.id} — {n.lat.toFixed(5)}, {n.lon.toFixed(5)}</span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                {expandedStreets[name] && (
-                  <div className="mt-2 pl-6 space-y-1 text-sm text-muted-foreground">
-                    {nodes.map(n => (
-                      <label key={n.id} className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={disabledNodes.includes(n.id)}
-                          onChange={() => toggleDisabledNode(n.id)}
-                        />
-                        <span>{n.id} — {n.lat.toFixed(5)}, {n.lon.toFixed(5)}</span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-              </div>
-            ));
-          })()}
+              ));
+            })()}
+          </div>
         </div>
-      </div>
+      )}
 
       {error && (
         <Alert variant="destructive" className="animate-scale-in border-destructive/50 bg-destructive/10">
@@ -277,12 +279,12 @@ const Index = () => {
 
 
   return (
-    // Lock viewport height and hide body scrollbar; inner panels handle scrolling
-    <div className="h-screen overflow-hidden bg-background">
+    // Use flexible layout to avoid hard viewport locking which can cause overflow on some devices
+    <div className="min-h-screen flex flex-col bg-background">
       <Header />
-      <main className="w-full max-w-none px-2 sm:px-4 py-4 sm:py-6 lg:py-8">
+      <main className="w-full max-w-none px-2 sm:px-4 py-4 sm:py-6 lg:py-8 flex-1 overflow-hidden">
         {/* Mobile: map on top, controls/cards below. Desktop: grid */}
-        <div className="flex flex-col lg:grid lg:grid-cols-[420px,1fr] gap-4 sm:gap-6 lg:gap-8" style={{ height: 'calc(100vh - 180px)', gridTemplateColumns: leftColWidth ? `${leftColWidth}px 1fr` : undefined }}>
+        <div className="flex flex-col lg:grid lg:grid-cols-[420px,1fr] lg:h-full h-full gap-4 sm:gap-6 lg:gap-8" style={{ gridTemplateColumns: leftColWidth ? `${leftColWidth}px 1fr` : undefined }}>
           {isMobileView ? (
             <>
               <div className="w-full flex flex-col items-center justify-start">
@@ -304,25 +306,7 @@ const Index = () => {
               <div className="w-full max-w-md mx-auto overflow-y-auto hide-scrollbar animate-slide-up px-2 sm:px-4 space-y-4 sm:space-y-6">
                 {controls}
               </div>
-              {/* Mobile floating buttons (toggle + quick find) */}
-              <div className="lg:hidden">
-                <button
-                  onClick={() => { setLeftOpen(v => !v); setLeftToggleCount(c => c + 1); }}
-                  className="fixed z-40 bottom-6 left-4 bg-card/90 border border-border/70 rounded-full p-3 shadow-lg"
-                  aria-label="Toggle sidebar"
-                >
-                  {leftOpen ? '←' : '≡'}
-                </button>
-                {(startLocation && endLocation) && (
-                  <button
-                    onClick={() => findRoute(startLocation, endLocation, { disabledNodes: new Set(disabledNodes) })}
-                    className="fixed z-40 bottom-6 right-4 bg-gradient-to-r from-cyan-500 to-blue-500 text-white rounded-full p-3 shadow-lg flex items-center gap-2"
-                    aria-label="Find optimal route"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 3L11 13" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><path d="M21 3v7h-7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  </button>
-                )}
-              </div>
+              {/* Mobile floating buttons removed per user request */}
             </>
           ) : (
             <>
@@ -338,19 +322,22 @@ const Index = () => {
                       <MapDisplay routeResult={routeResult} resizeTrigger={leftToggleCount} />
                     </Suspense>
                   </div>
-                  <div className="w-full max-w-md mx-auto">
-                    <div className="gradient-card border border-border/50 rounded-2xl p-4 card-shadow">
-                      <h4 className="text-sm font-medium mb-2">Simulate Road Closures</h4>
-                      <p className="text-xs text-muted-foreground mb-2">Close whole streets or individual nodes. A* will avoid disabled nodes.</p>
-                      {/* ...existing closures UI... */}
-                    </div>
-                  </div>
+                  {/* Desktop: closures UI intentionally removed (mobile-only via `controls`) */}
                 </div>
               </div>
             </>
           )}
         </div>
       </main>
+
+      {/* Bottom navbar / footer (kept on all viewports) */}
+      <footer className="border-t border-border/20 bg-card/80 text-sm text-muted-foreground py-3 px-4">
+        <div className="max-w-none mx-auto flex items-center justify-between">
+          <div>© {new Date().getFullYear()} Dhafa · Fadhie · Ibrahim</div>
+          <div className="hidden sm:block text-xs text-muted-foreground">Built for Kuala Lumpur route optimization</div>
+        </div>
+      </footer>
+
     </div>
   );
 };
